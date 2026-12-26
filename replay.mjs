@@ -3,17 +3,24 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { audit, example, readContract } from './src/goodput.mjs';
+import { pinSeries } from './src/compose.mjs';
 import { reviewSeries, reviewTally } from './src/tally.mjs';
 import { build, cli, digest, mount, prove, read, retrieve, root, write } from './src/pack.mjs';
 
 const [mode = 'verify', destination, ...extra] = process.argv.slice(2);
 const recording = mode === 'record';
-const series = mode === 'review-series';
+const binding = mode === 'pin-series';
+const series = binding || mode === 'review-series';
 const reviewing = series || mode === 'review';
 const log = reviewing ? console.error : console.log;
-if (extra.length || !(recording || reviewing ? destination : mode === 'verify' && !destination)) {
+const [argument] = extra;
+if (
+  extra.length > (series ? 1 : 0) ||
+  (extra.length && (!argument || (!binding && !/^sha256-[a-f0-9]{64}$/.test(argument)))) ||
+  !(recording || reviewing ? destination : mode === 'verify' && !destination)
+) {
   console.error(
-    'Usage: node replay.mjs [verify | record NEW_DIRECTORY | review TALLY.json | review-series TALLIES.jsonl]',
+    'Usage: node replay.mjs [verify | record NEW_DIRECTORY | review TALLY.json | pin-series TALLIES.jsonl [NEW_DIRECTORY] | review-series TALLIES.jsonl [COMPOSITION_ROOT]]',
   );
   process.exit(2);
 }
@@ -82,17 +89,37 @@ try {
   } else {
     assert.deepEqual(read(join(dir, 'report.json')), result);
   }
+  if (mode === 'verify') {
+    const text = ['a', 'b']
+      .map((tag) => JSON.stringify(read(join(root, 'examples', tag + '.tally.json'))))
+      .join('\n');
+    const review = reviewSeries(text, contract, report.joint);
+    review.binding = pinSeries(home, text, contract, report.joint);
+    assert.deepEqual(review, read(join(root, 'examples', 'two-runs.review.json')));
+    log('Two-run composition and cited attestation verified', review.binding.compositionRoot);
+  }
   if (reviewing) {
-    // Only the verifier reads the tally. No private file or path enters the MCP exchange.
+    // The original file and path never enter the MCP exchange or the result image.
     let input;
     try {
       input = series ? readFileSync(destination, 'utf8') : read(destination);
     } catch {
       throw new Error('Cannot read tally JSON');
     }
-    const review = (series ? reviewSeries : reviewTally)(input, contract, report.joint);
-    console.log(JSON.stringify(review, null, 2));
-    process.exitCode = review.decision.verdict === 'meets' ? 0 : 1;
+    let bound;
+    if (binding || argument) {
+      bound = pinSeries(home, input, contract, report.joint, binding ? argument : undefined);
+      if (!binding && bound.compositionRoot !== argument)
+        throw new Error('Submitted runs do not match the supplied composition root');
+    }
+    if (binding) {
+      console.log(bound.compositionRoot);
+    } else {
+      const review = (series ? reviewSeries : reviewTally)(input, contract, report.joint);
+      if (bound) review.binding = bound;
+      console.log(JSON.stringify(review, null, 2));
+      process.exitCode = review.decision.verdict === 'meets' ? 0 : 1;
+    }
   } else {
     log('Verified queries support the contract. Recomputed separately on synthetic requests:');
     log('A 96/100 · 19.2 good requests/s  |  B 94/100 · 18.8 good requests/s');

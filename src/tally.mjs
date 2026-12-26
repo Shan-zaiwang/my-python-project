@@ -101,24 +101,64 @@ export function reviewTally(input, contract, joint) {
   return { decision, counts, interval, goodput_rps: good / (duration / 1e6), basis: basis(joint) };
 }
 
-// One contract retrieval can serve a whole sweep. Review each operating point
-// independently. Pooling 96/100 and 94/100 would hide the second miss.
-export function reviewSeries(text, contract, joint) {
+// Validate before writing a single byte of a result image. All free text
+// (including keys) belongs to the fixed schema, never to the benchmark log.
+function checkedSeries(text, contract, joint, project) {
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
   requireValue(lines.length > 0, 'Empty tally series');
-  const runs = lines.map((line, index) => {
+  return lines.map((line, index) => {
     try {
-      const { decision, counts, interval, goodput_rps } = reviewTally(
-        JSON.parse(line),
-        contract,
-        joint,
-      );
-      return { run: index + 1, decision, counts, interval, goodput_rps };
+      const row = JSON.parse(line);
+      return project(index + 1, row, reviewTally(row, contract, joint));
     } catch {
       throw new Error('Invalid tally at line ' + (index + 1));
     }
   });
+}
+
+// One short table per file, safely within the box's 80-line window. Formatting
+// and JSON property order cannot change the pin. Run order and multiplicity can.
+export function runTables(text, contract, joint) {
+  const rows = checkedSeries(text, contract, joint, (run, row) =>
+    [
+      run,
+      row.offered,
+      row.duration_us,
+      ...buckets.map((k) => row.completedByMiss[k]),
+      ...failures.map((k) => row.failures[k]),
+    ].join(' '),
+  );
+  const header = [
+    '# Submitted benchmark runs',
+    '',
+    'One line per run, in order. The eight completion columns group missed limits.',
+    'A one-token reply has no decode gap. Failed requests remain in the denominator.',
+    '',
+    ['run', 'offered', 'duration_us', ...buckets, ...failures].join(' '),
+  ];
+  const tables = [];
+  for (let i = 0; i < rows.length; i += 64) {
+    tables.push([...header, ...rows.slice(i, i + 64), ''].join('\n'));
+  }
+  return tables;
+}
+
+// One contract retrieval can serve a whole sweep. Review each operating point
+// independently. Pooling 96/100 and 94/100 would hide the second miss.
+export function reviewSeries(text, contract, joint) {
+  const runs = checkedSeries(
+    text,
+    contract,
+    joint,
+    (run, _row, { decision, counts, interval, goodput_rps }) => ({
+      run,
+      decision,
+      counts,
+      interval,
+      goodput_rps,
+    }),
+  );
   const met = runs.filter((row) => row.decision.verdict === 'meets').length;
   return {
     decision: {

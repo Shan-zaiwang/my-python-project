@@ -1,0 +1,94 @@
+{
+  "decision": {
+    "rule": "every submitted run",
+    "met": 1,
+    "total": 2,
+    "verdict": "misses"
+  },
+  "basis": {
+    "query": "identical histograms goodput",
+    "objectId": "sha256-974b137a0bf99258e0a2d50b4ffe86764d5f4a852b6e43fd609f94291aa509c2",
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-3c649377caf247156314c4345bb828b0f6377785113eec85451dc366f503963c",
+      "pack": {
+        "byteSha256": "7fa49461fe1081fbde1a421681066c3a334e0906c89529732521841f4332424b",
+        "stateRoot": "sha256-95e6fa727ab165ba7cd712d51cd4080620556416bf18efa738643d54dd1ecd79"
+      }
+    }
+  },
+  "contract": {
+    "ttft_us": 200000,
+    "tpot_us": 30000,
+    "e2e_us": 500000,
+    "target_bp": 9500
+  },
+  "runs": [
+    {
+      "run": 1,
+      "decision": {
+        "good": 96,
+        "required": 95,
+        "verdict": "meets"
+      },
+      "counts": {
+        "offered": 100,
+        "successful": 100,
+        "ttftMet": 98,
+        "tpotMet": 96,
+        "e2eMet": 100
+      },
+      "interval": {
+        "lower": 94,
+        "upper": 96,
+        "required": 95,
+        "verdict": "undetermined"
+      },
+      "goodput_rps": 19.2
+    },
+    {
+      "run": 2,
+      "decision": {
+        "good": 94,
+        "required": 95,
+        "verdict": "misses"
+      },
+      "counts": {
+        "offered": 100,
+        "successful": 100,
+        "ttftMet": 98,
+        "tpotMet": 96,
+        "e2eMet": 100
+      },
+      "interval": {
+        "lower": 94,
+        "upper": 96,
+        "required": 95,
+        "verdict": "undetermined"
+      },
+      "goodput_rps": 18.8
+    }
+  ],
+  "binding": {
+    "compositionRoot": "sha256-b971260257902164003cbcdd56b663a9b8db096151927bc395162ba7de28d563",
+    "runs": {
+      "sha256": "91c9c52b87b6e7dc199dd6de15a7fe9bb757aa9da410157540559c79c971a2a5",
+      "stateRoot": "sha256-c2a70b468368a0c5ecd0df7cef6ab6d34ffdb39e5776a38ec511dee8842ca63f"
+    },
+    "contract": {
+      "byteSha256": "7fa49461fe1081fbde1a421681066c3a334e0906c89529732521841f4332424b",
+      "stateRoot": "sha256-95e6fa727ab165ba7cd712d51cd4080620556416bf18efa738643d54dd1ecd79"
+    },
+    "attestation": {
+      "format": "composition-attestation-1",
+      "version": 1,
+      "attestationRoot": "sha256-7d92c9c9fa28c3ce7a73ee80826ac328e25e0ebe4c14865f62f60294462950aa",
+      "compositionRoot": "sha256-b971260257902164003cbcdd56b663a9b8db096151927bc395162ba7de28d563",
+      "subject": {
+        "kind": "composition",
+        "compositionRoot": "sha256-b971260257902164003cbcdd56b663a9b8db096151927bc395162ba7de28d563"
+      },
+      "statement": "cited"
+    }
+  }
+}
