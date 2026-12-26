@@ -1,0 +1,43 @@
+{
+  "version": "goodput-tally-v1",
+  "basis": {
+    "query": "identical histograms goodput",
+    "objectId": "sha256-974b137a0bf99258e0a2d50b4ffe86764d5f4a852b6e43fd609f94291aa509c2",
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-3c649377caf247156314c4345bb828b0f6377785113eec85451dc366f503963c",
+      "pack": {
+        "byteSha256": "7fa49461fe1081fbde1a421681066c3a334e0906c89529732521841f4332424b",
+        "stateRoot": "sha256-95e6fa727ab165ba7cd712d51cd4080620556416bf18efa738643d54dd1ecd79"
+      }
+    }
+  },
+  "contract": {
+    "ttft_us": 200000,
+    "tpot_us": 30000,
+    "e2e_us": 500000,
+    "target_bp": 9500
+  },
+  "duration_us": 5000000,
+  "offered": 100,
+  "completedByMiss": {
+    "none": 96,
+    "ttft": 0,
+    "tpot": 2,
+    "ttft+tpot": 2,
+    "e2e": 0,
+    "ttft+e2e": 0,
+    "tpot+e2e": 0,
+    "ttft+tpot+e2e": 0
+  },
+  "failures": {
+    "error": 0,
+    "timeout": 0,
+    "dropped": 0
+  },
+  "decision": {
+    "good": 96,
+    "required": 95,
+    "verdict": "meets"
+  }
+}

@@ -26,6 +26,28 @@ npm run verify
 
 Optional cross-check with independent Python arithmetic, including exact fractions and all 500 token gaps per run, using `python3 test/independent.py`.
 
+## Review a result without sharing the log
+
+An operator can share a small count table with an agent that cannot see the raw requests. Compare the sample tallies for [A](examples/a.tally.json) and [B](examples/b.tally.json). After the install above, run either command locally.
+
+```sh
+node replay.mjs review examples/a.tally.json
+node replay.mjs review examples/b.tally.json
+```
+
+The first prints a JSON decision of `meets` and exits 0. The second prints `misses` and exits 1. Both have exactly the same citation and separate pass counts. Only the distribution across **combinations** of missed limits differs. Failed verification or invalid input exits 2. Diagnostics go to stderr.
+
+To make a tally on the system holding the private data, use the default contract and a [detailed vLLM export](#bring-a-trace) or a native trace. Only share the resulting file if its aggregate counts and duration can be disclosed.
+
+```sh
+node audit.mjs vllm my-traces/result.json --tally > result.tally.json
+node audit.mjs trace my-traces/native.json --tally > native.tally.json
+```
+
+* **Producer** — Each successful row goes into exactly one of eight buckets, from `none` through `ttft+tpot+e2e`. Errors, timeouts and dropped requests have their own counts. No row IDs, paths, prompts, generations or error text enter the tally. Creation uses the bundled contract and citation without installing dependencies.
+* **Reviewer** — `review` rebuilds the pack, verifies the receipts and reads the limits over MCP. It checks the citation and limits, reconciles the buckets against the offered count, reconstructs each marginal count, and independently recomputes the decision. A stale decision, mismatched citation or extra field fails closed.
+* **Scope** — A tally lets someone check the arithmetic of a claim. A consistent invented table could pass. Neither the tally nor the retrieval receipt authenticates observations, guarantees anonymity, or establishes that two workloads are comparable.
+
 ## A three-request witness
 
 Every successful request in this example produces six tokens. The time to the first token (TTFT) must be at most 200 ms, mean time per subsequent token (TPOT) at most 30 ms, and total time at most 500 ms. The target is at least 95 of 100 offered requests meeting **all three** limits.

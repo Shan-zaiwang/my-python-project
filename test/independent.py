@@ -38,6 +38,15 @@ def measure(name):
     recorded = json.loads((ROOT / "evidence/report.json").read_text(encoding="utf8"))
     assert recorded["synthetic"][name]["good"] == good
     assert Fraction(str(recorded["synthetic"][name]["goodput_rps"])) == Fraction(good, 5)
+    tally_file = ROOT / "examples" / f"{name.lower()}.tally.json"
+    tally = json.loads(tally_file.read_text(encoding="utf8"))
+    buckets = tally["completedByMiss"]
+    assert buckets["none"] == good
+    assert buckets["ttft"] == len(missed_first - missed_pace)
+    assert buckets["tpot"] == len(missed_pace - missed_first)
+    assert buckets["ttft+tpot"] == len(missed_first & missed_pace)
+    assert sum(buckets.values()) == tally["offered"] == 100
+    assert tally["basis"]["cite"] == recorded["report"]["joint"]["cite"]
     print(name, "miss both", sorted(missed_first & missed_pace), "pass", good)
     return hist
 

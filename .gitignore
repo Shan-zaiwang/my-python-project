@@ -1,3 +1,4 @@
 node_modules/
 *.log
 my-traces/
+/*.tally.json

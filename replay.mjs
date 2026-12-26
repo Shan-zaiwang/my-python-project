@@ -3,12 +3,16 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { audit, example, readContract } from './src/goodput.mjs';
+import { reviewTally } from './src/tally.mjs';
 import { build, cli, digest, mount, prove, read, retrieve, root, write } from './src/pack.mjs';
 
 const [mode = 'verify', destination, ...extra] = process.argv.slice(2);
 const recording = mode === 'record';
-if (extra.length || !(recording ? destination : mode === 'verify' && !destination)) {
-  throw new Error('Usage: node replay.mjs [verify | record NEW_DIRECTORY]');
+const reviewing = mode === 'review';
+const log = reviewing ? console.error : console.log;
+if (extra.length || !(recording || reviewing ? destination : mode === 'verify' && !destination)) {
+  console.error('Usage: node replay.mjs [verify | record NEW_DIRECTORY | review TALLY.json]');
+  process.exit(2);
 }
 const dir = recording ? resolve(destination) : join(root, 'evidence');
 if (recording && existsSync(dir)) throw new Error('Choose a new receipt directory');
@@ -51,7 +55,7 @@ try {
     }
     const { verify, cite } = prove(home, file, mountedImage, pin, card);
     report[name] = { query: card.query, objectId: card.objectId, pages: card.pages, verify, cite };
-    console.log(name, '·', card.pages, 'page(s) ·', verify.integrity, '·', verify.decision);
+    log(name, '·', card.pages, 'page(s) ·', verify.integrity, '·', verify.decision);
   }
   const contract = readContract(cards.joint.text);
   const A = audit(example('A'), contract);
@@ -75,11 +79,26 @@ try {
   } else {
     assert.deepEqual(read(join(dir, 'report.json')), result);
   }
-  console.log(
-    'Verified queries support the contract. Recomputed separately on synthetic requests:',
-  );
-  console.log('A 96/100 · 19.2 good requests/s  |  B 94/100 · 18.8 good requests/s');
-  console.log('Separate pass counts give [94, 96]. Target 95/100 is undetermined without pairing.');
+  if (reviewing) {
+    // Only the verifier reads the tally. No private file or path enters the MCP exchange.
+    let input;
+    try {
+      input = read(destination);
+    } catch {
+      throw new Error('Cannot read tally JSON');
+    }
+    const review = reviewTally(input, contract, report.joint);
+    console.log(JSON.stringify(review, null, 2));
+    process.exitCode = review.decision.verdict === 'meets' ? 0 : 1;
+  } else {
+    log('Verified queries support the contract. Recomputed separately on synthetic requests:');
+    log('A 96/100 · 19.2 good requests/s  |  B 94/100 · 18.8 good requests/s');
+    log('Separate pass counts give [94, 96]. Target 95/100 is undetermined without pairing.');
+  }
+} catch (error) {
+  if (!reviewing) throw error;
+  console.error('Review failed:', error.message);
+  process.exitCode = 2;
 } finally {
   rmSync(home, { recursive: true, force: true });
 }
