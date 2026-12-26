@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Goodput Replay</title>
+    <style>
+      :root {
+        --ink: #132e30;
+        --quiet: #476063;
+        --line: #d5ded9;
+        --paper: #f6f7f3;
+        --pass: #087367;
+        --soft: #def2e9;
+        --miss: #c04326;
+        --bad: #feeee8;
+        --block: #eef1ef;
+        --a: #166c64;
+        --b: #394f99;
+        --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        width: min(1100px, 94%);
+        margin: auto;
+        padding: 25px 0 40px;
+      }
+      header,
+      nav,
+      .row,
+      .badge,
+      .met,
+      .legend,
+      .line,
+      footer,
+      .slider,
+      summary {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row,
+      footer,
+      .met,
+      .line {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      b,
+      strong,
+      h1,
+      h2 {
+        letter-spacing: -0.025em;
+      }
+      .brand {
+        display: flex;
+        gap: 11px;
+        align-items: center;
+        font-size: 18px;
+        font-weight: 760;
+        letter-spacing: -0.7px;
+      }
+      .logo {
+        height: 30px;
+        display: grid;
+        grid-template-columns: repeat(3, 6px);
+        gap: 3px;
+        align-items: end;
+        padding-bottom: 3px;
+      }
+      .logo i {
+        background: var(--ink);
+        border-radius: 1px;
+      }
+      .logo i:nth-child(1) {
+        height: 10px;
+      }
+      .logo i:nth-child(2) {
+        height: 22px;
+      }
+      .logo i:last-child {
+        height: 17px;
+        background: var(--pass);
+      }
+      header {
+        padding-bottom: 16px;
+        border-bottom: 1px solid #bfcac6;
+      }
+      aside,
+      footer,
+      .muted {
+        color: var(--quiet);
+      }
+      aside,
+      footer {
+        font-size: 13px;
+      }
+      h1 {
+        font-size: clamp(31px, 4.2vw, 53px);
+        line-height: 1.12;
+        letter-spacing: -0.053em;
+        margin: 12px 0 9px;
+        font-weight: 720;
+      }
+      h2 {
+        margin: 0;
+        font-size: 21px;
+      }
+      p {
+        margin: 0;
+      }
+      .lead {
+        font-size: 17px;
+        color: var(--quiet);
+        max-width: 860px;
+        min-height: 3.1em;
+      }
+      .intro {
+        padding: 26px 0 19px;
+      }
+      .kicker,
+      .label {
+        font: 600 12px/1.4 var(--mono);
+        letter-spacing: 0.085em;
+        text-transform: uppercase;
+      }
+      .kicker {
+        color: var(--pass);
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        accent-color: var(--pass);
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button,
+      select,
+      .file {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 8px 14px;
+        font-size: 14px;
+        font-weight: 590;
+      }
+      button:hover,
+      select:hover,
+      .file:hover {
+        border-color: #839994;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      summary:focus-visible,
+      .file:focus-within {
+        outline: 3px solid #c28a21;
+        outline-offset: 3px;
+      }
+      nav {
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      nav button[aria-pressed='true'] {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+      }
+      #reset {
+        margin-left: auto;
+        background: transparent;
+        border-color: transparent;
+        color: var(--pass);
+      }
+      #reset:hover {
+        text-decoration: underline;
+      }
+      .sliders {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 34px;
+        margin: 14px 0 16px;
+        background: #e8eeea;
+        border-radius: 12px;
+        padding: 16px 21px 10px;
+      }
+      .slider {
+        font-size: 13px;
+        font-weight: 610;
+        justify-content: space-between;
+      }
+      output {
+        font: 600 15px var(--mono);
+        white-space: nowrap;
+      }
+      input[type='range'] {
+        width: 100%;
+        cursor: pointer;
+        margin: 9px 0 3px;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .panel {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        padding: 20px 23px;
+      }
+      .card {
+        --run: var(--a);
+      }
+      .card:nth-child(2) {
+        --run: var(--b);
+      }
+      .card h2 {
+        color: var(--run);
+      }
+      .badge {
+        background: var(--soft);
+        color: #125949;
+        font-size: 13px;
+        font-weight: 680;
+        border-radius: 20px;
+        padding: 4px 11px;
+        gap: 5px;
+      }
+      .badge.fail {
+        background: var(--bad);
+        color: #9c3215;
+      }
+      .value {
+        font-size: 43px;
+        line-height: 1.35;
+        font-weight: 710;
+        letter-spacing: -0.055em;
+      }
+      .value small {
+        font-weight: 460;
+        color: var(--quiet);
+        font-size: 18px;
+        letter-spacing: -0.02em;
+      }
+      .met {
+        align-items: baseline;
+        margin: 7px 0;
+      }
+      .met p {
+        font-size: 14px;
+        color: var(--quiet);
+      }
+      .met b {
+        font-size: 20px;
+        color: var(--ink);
+      }
+      .matrix {
+        display: grid;
+        grid-template-columns: repeat(20, 1fr);
+        gap: clamp(2px, 0.36vw, 5px);
+        margin-top: 9px;
+      }
+      .tile {
+        background: var(--pass);
+        border-radius: 2.5px;
+        display: grid;
+        place-items: center;
+        height: 16px;
+        position: relative;
+      }
+      .tile.miss {
+        background: var(--miss);
+      }
+      .tile.miss:after,
+      .tile.drop:after {
+        content: '';
+        display: block;
+        width: 2px;
+        height: 60%;
+        transform: rotate(40deg);
+        background: white;
+      }
+      .tile.drop {
+        background: #6b6578;
+      }
+      .tile.drop:after {
+        height: 2px;
+        width: 60%;
+        transform: none;
+      }
+      .matrix .tile {
+        cursor: pointer;
+      }
+      .matrix .tile:hover {
+        outline: 2px solid #10262a;
+        outline-offset: 1px;
+      }
+      .tile.inspected {
+        box-shadow:
+          0 0 0 1px white,
+          0 0 0 3px #162c32;
+        z-index: 1;
+      }
+      .legend {
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        font-size: 13px;
+        margin: 12px 0 20px;
+        color: var(--quiet);
+      }
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend .tile {
+        width: 14px;
+        height: 13px;
+      }
+      .scores {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid var(--line);
+        margin-top: 17px;
+        padding-top: 12px;
+        font-size: 12px;
+        color: var(--quiet);
+        gap: 5px;
+      }
+      .scores b {
+        font-size: 16px;
+        color: var(--ink);
+        display: block;
+      }
+      .inspect {
+        display: grid;
+        grid-template-columns: 1.44fr 1fr;
+        gap: 16px;
+      }
+      .inspect .row {
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .track {
+        height: 22px;
+        background: var(--block);
+        border-radius: 5px;
+        display: flex;
+        position: relative;
+      }
+      .first,
+      .after {
+        height: 100%;
+        background: #25484d;
+        border-radius: 4px 0 0 4px;
+      }
+      .after {
+        background: #7799c6;
+        border-left: 2px solid white;
+        border-radius: 1px;
+      }
+      .line {
+        margin: 13px 0 5px;
+        font-size: 14px;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .line b {
+        color: var(--pass);
+      }
+      .line b.fail {
+        color: var(--miss);
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--quiet);
+        margin-top: 9px;
+      }
+      .box {
+        margin-top: 16px;
+      }
+      .emph {
+        font-weight: 700;
+        color: #145b52;
+      }
+      #interval {
+        display: block;
+        font-size: 33px;
+        letter-spacing: -0.04em;
+        margin: 3px 0 0;
+      }
+      #scope {
+        margin: 9px 0 0;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      details {
+        margin-top: 15px;
+        border-top: 1px solid var(--line);
+        padding: 13px 2px 0;
+      }
+      summary {
+        gap: 10px;
+        font-weight: 640;
+        list-style: none;
+      }
+      summary::before {
+        content: '+';
+        font: 22px var(--mono);
+        color: var(--pass);
+      }
+      details[open] summary::before {
+        content: '−';
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      details p {
+        font-size: 14px;
+        color: var(--quiet);
+        margin: 11px 0;
+      }
+      .file {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .file input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        cursor: pointer;
+      }
+      #localresult {
+        background: #fff;
+        border-radius: 9px;
+        line-height: 1.8;
+        padding: 13px;
+        color: var(--ink);
+      }
+      #localresult:empty {
+        display: none;
+      }
+      code {
+        font-size: 12px;
+        font-family: var(--mono);
+        overflow-wrap: anywhere;
+      }
+      footer {
+        border-top: 1px solid #bfcac6;
+        margin-top: 22px;
+        padding-top: 13px;
+        flex-wrap: wrap;
+      }
+      html[lang='zh'] h1 {
+        letter-spacing: -0.02em;
+      }
+      html[lang='zh'] .lead {
+        line-height: 1.7;
+      }
+      @media (max-width: 820px) {
+        .panel {
+          padding: 16px;
+        }
+        .inspect {
+          grid-template-columns: 1fr;
+        }
+        .sliders {
+          gap: 18px;
+        }
+        .value {
+          font-size: 37px;
+        }
+        .met {
+          flex-wrap: wrap;
+          gap: 0 10px;
+        }
+        header aside {
+          display: none;
+        }
+        .scores b {
+          font-size: 15px;
+        }
+        .scores {
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+      }
+      @media (max-width: 650px) {
+        body {
+          font-size: 15px;
+        }
+        main {
+          padding-top: 14px;
+          width: 92%;
+        }
+        .compare,
+        .sliders {
+          grid-template-columns: 1fr;
+        }
+        .sliders {
+          padding: 14px;
+          gap: 8px;
+        }
+        .compare {
+          gap: 10px;
+        }
+        .intro {
+          padding: 18px 0 15px;
+        }
+        .lead {
+          font-size: 15px;
+          min-height: 0;
+        }
+        button {
+          font-size: 13px;
+          padding: 7px 9px;
+        }
+        .legend {
+          gap: 7px 12px;
+        }
+        .matrix {
+          gap: 4px;
+        }
+        .tile {
+          height: 13px;
+        }
+        .value {
+          font-size: 36px;
+        }
+        h2 {
+          font-size: 19px;
+        }
+        .line {
+          font-size: 13px;
+        }
+        .scores {
+          padding-top: 9px;
+          margin-top: 13px;
+        }
+        #reset {
+          margin: 0;
+        }
+        .panel {
+          padding: 15px;
+        }
+        .met p {
+          font-size: 13px;
+        }
+        .met b {
+          font-size: 17px;
+        }
+      }
+      @media print {
+        button,
+        nav,
+        .sliders,
+        details {
+          display: none;
+        }
+        .tile,
+        .track,
+        .badge {
+          print-color-adjust: exact;
+        }
+        main {
+          width: 99%;
+        }
+        body {
+          background: #fff;
+        }
+        .panel {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <span aria-hidden="true" class="logo"><i></i><i></i><i></i></span>Goodput Replay
+        </div>
+        <aside data-zh="离线演示  /  无需联网或上传">
+          Local computation &nbsp;/&nbsp; No uploads
+        </aside>
+        <button id="language" lang="zh">中文</button>
+      </header>
+      <div class="intro">
+        <div class="kicker" data-zh="合成示例 · 每组 100 个请求 · 5 秒">
+          Synthetic trace · 100 requests per run · 5 seconds
+        </div>
+        <h1 data-zh="哪一组真正达标？">Which run meets the target?</h1>
+        <p class="lead" id="lead"></p>
+      </div>
+      <nav aria-label="Scenario">
+        <button data-mode="same" aria-pressed="true" data-zh="相同的延迟分布">
+          Identical histograms
+        </button>
+        <button data-mode="faster" aria-pressed="false" data-zh="更低的平均延迟">
+          Faster averages
+        </button>
+        <button data-mode="drop" aria-pressed="false" data-zh="丢弃慢请求">Dropped requests</button>
+        <button id="reset" data-zh="恢复默认值">Reset</button>
+      </nav>
+      <section class="sliders">
+        <label
+          ><span class="slider"
+            ><span data-zh="首个 token · TTFT">First token · TTFT</span><output for="first"></output
+          ></span>
+          <input type="range" id="first" min="50" max="300" value="200" step="10"
+        /></label>
+        <label
+          ><span class="slider"
+            ><span data-zh="后续 token 均耗时 · TPOT">Later tokens · TPOT</span
+            ><output for="pace"></output
+          ></span>
+          <input type="range" id="pace" min="10" max="70" value="30" step="5"
+        /></label>
+        <label
+          ><span class="slider"
+            ><span data-zh="要求达标的请求占比">Share required</span><output for="goal"></output
+          ></span>
+          <input type="range" id="goal" min="90" max="100" value="95" step="1"
+        /></label>
+      </section>
+      <section class="compare" aria-live="polite">
+        <article class="card panel" id="A"></article>
+        <article class="card panel" id="B"></article>
+      </section>
+      <div class="legend">
+        <span><i class="tile"></i><span data-zh="全部达标">All limits met</span></span>
+        <span><i class="tile miss"></i><span data-zh="超限">Limit missed</span></span>
+        <span><i class="tile drop"></i><span data-zh="未完成">Dropped</span></span>
+        <span data-zh="点击格子查看请求 · 端到端上限 500 ms"
+          >Select a cell to inspect · Total limit 500 ms</span
+        >
+      </div>
+      <section class="inspect">
+        <article class="panel">
+          <div class="row">
+            <h2 data-zh="逐条对照">Inspect a request</h2>
+            <select id="request" aria-label="Request ID"></select>
+          </div>
+          <div id="tracks" aria-live="polite"></div>
+          <p
+            class="hint"
+            data-zh="深色段为首个 token 的等待时间。蓝色五段分别为后续 token 的间隔。横轴为 0–500 ms。"
+          >
+            Dark shows the wait for the first token. Five blue segments show the subsequent gaps.
+            Scale 0–500 ms.
+          </p>
+        </article>
+        <article class="panel">
+          <h2 data-zh="如果丢失了请求对应关系">If the pairing is lost</h2>
+          <strong id="interval"></strong>
+          <p id="explain"></p>
+          <p id="scope"></p>
+        </article>
+      </section>
+      <details id="upload">
+        <summary data-zh="在本机检查 vLLM 的逐请求文件">Check a local vLLM results file</summary>
+        <p
+          data-zh="选择单次 vllm bench serve --save-result --save-detailed 的 JSON 文件（最大 10 MiB）。只在本机计算，不上传或显示提示词及生成内容。滑块也适用于此文件。"
+        >
+          Choose one JSON result from vllm bench serve --save-result --save-detailed, up to 10 MiB.
+          This local check uses the sliders above. Prompts and generated text are never displayed or
+          uploaded.
+        </p>
+        <label class="file"
+          ><span data-zh="选择 JSON 文件">Choose JSON file</span
+          ><input type="file" id="input" accept=".json,application/json"
+        /></label>
+        <button id="clear" data-zh="清空">Clear</button>
+        <p id="localresult" role="status"></p>
+        <p
+          data-zh="按客户端首字和完成时间计算，秒数先取整到微秒。单 token 回复跳过 TPOT 限制。无法发现原始文件中已遗漏且未计数的请求。"
+        >
+          Client times are rounded to microseconds. One-token responses skip the TPOT check.
+          Requests omitted from both the file and its declared total are invisible.
+        </p>
+      </details>
+      <details>
+        <summary data-zh="核验计算方法与证据范围">Check the math and evidence</summary>
+        <p
+          data-zh="同分布示例的前 3 条请求，以（首个 token 延迟，后续 token 均耗时）为单位，A 为 (80,60)、(180,20)、(280,40)，B 为 (80,40)、(180,60)、(280,20)。单位均为毫秒。每条共 6 个 token，总延迟排序都是 280、380、480。重复两遍，再加入 94 条相同记录。"
+        >
+          The first three (TTFT, TPOT) pairs in milliseconds are (80,60), (180,20), (280,40) for A
+          and (80,40), (180,60), (280,20) for B. Each has six tokens. Sorted totals are 280, 380 and
+          480 ms for both. Repeat twice and add 94 shared rows.
+        </p>
+        <p
+          data-zh="设 S 为成功数，a、b、c 为成功请求中分别满足三项限制的数量。三项同时达标的数量下限为 max(0, a+b+c−2S)，上限为 min(a,b,c)。速率以完整 5 秒为分母。达标率以所有提交的请求为分母。"
+        >
+          Among S successes, a, b and c meet each of the three limits. The intersection has at least
+          max(0, a+b+c−2S) and at most min(a,b,c) requests. Rates use the full five seconds.
+          Attainment uses all offered requests.
+        </p>
+        <p
+          data-zh="合成示例只说明统计口径。Knolo 收据核验知识查询，具体结果需独立重算。完整仓库中运行 npm run verify 可复查默认配置。"
+        >
+          These synthetic runs demonstrate a measurement issue. Knolo receipts check the knowledge
+          queries. The application recomputes the numbers separately. In the repository, use npm run
+          verify to check the default contract.
+        </p>
+        <code id="pin"></code>
+      </details>
+      <footer>
+        <span>Goodput Replay · Apache-2.0</span
+        ><span data-zh="合成演示 · 不代表硬件实测"
+          >Synthetic example · No hardware measurements</span
+        >
+      </footer>
+    </main>
+    <script type="module">
+      // Pure functions shared by the CLI and the offline explorer. All times are in µs.
+function requireThat(ok, why) {
+  if (!ok) throw new Error(why);
+}
+
+function integer(x, name, low = 0, high = Number.MAX_SAFE_INTEGER) {
+  requireThat(Number.isSafeInteger(x) && x >= low && x <= high, 'Invalid ' + name);
+  return x;
+}
+
+function checkContract(c) {
+  requireThat(
+    c &&
+      typeof c === 'object' &&
+      Object.keys(c).sort().join(',') === 'e2e_us,target_bp,tpot_us,ttft_us',
+    'Invalid contract keys',
+  );
+  for (const name of ['ttft_us', 'tpot_us', 'e2e_us']) integer(c[name], name);
+  integer(c.target_bp, 'target_bp', 0, 10000);
+  return c;
+}
+
+function readContract(text) {
+  const blocks = [...text.matchAll(/^\x60{3}json\r?\n([\s\S]*?)^\x60{3}\s*$/gm)];
+  requireThat(blocks.length === 1, 'Expected exactly one contract in the retrieved card');
+  return checkContract(JSON.parse(blocks[0][1]));
+}
+
+function bound({ offered, successful, ttftMet, tpotMet, e2eMet }, targetBp) {
+  integer(offered, 'offered', 1, 1_000_000_000);
+  integer(successful, 'successful', 0, offered);
+  integer(targetBp, 'target_bp', 0, 10000);
+  const counts = [ttftMet, tpotMet, e2eMet];
+  counts.forEach((n) => integer(n, 'pass count', 0, successful));
+  const lower = Math.max(0, ttftMet + tpotMet + e2eMet - 2 * successful);
+  const upper = Math.min(...counts);
+  const required = Math.ceil((offered * targetBp) / 10000);
+  const verdict = lower >= required ? 'meets' : upper < required ? 'misses' : 'undetermined';
+  return { lower, upper, required, verdict };
+}
+
+function describe(xs) {
+  if (xs.length === 0) return { n: 0, mean_us: null, p95_us: null };
+  xs.sort((a, b) => a - b);
+  return {
+    n: xs.length,
+    mean_us: xs.reduce((a, b) => a + b, 0) / xs.length,
+    p95_us: xs[Math.ceil((95 * xs.length) / 100) - 1],
+  };
+}
+
+// Keep fractional TPOT as a ratio for decisions. A single-token reply has no decode gap.
+function evaluate(row, contract, duration, index) {
+  const where = ' at row ' + (index + 1);
+  requireThat(
+    row &&
+      typeof row === 'object' &&
+      typeof row.id === 'string' &&
+      row.id.trim().length > 0 &&
+      row.id === row.id.trim(),
+    'Missing or invalid id' + where,
+  );
+  const sent = integer(
+    row.start_us === undefined ? 0 : row.start_us,
+    'start_us' + where,
+    0,
+    duration,
+  );
+  if (row.status !== 'ok') {
+    requireThat(['error', 'timeout', 'dropped'].includes(row.status), 'Unknown status' + where);
+    return { id: row.id, status: row.status, pass: false, misses: [row.status] };
+  }
+  const tokens = integer(row.output_tokens, 'output_tokens' + where, 1);
+  const e2e = integer(row.latency_us, 'latency_us' + where, 0, duration - sent);
+  const first = integer(row.ttft_us, 'ttft_us' + where, 0, e2e);
+  const gaps = tokens - 1;
+  const span = e2e - first;
+  const misses = [];
+  if (first > contract.ttft_us) misses.push('ttft');
+  if (gaps && BigInt(span) > BigInt(contract.tpot_us) * BigInt(gaps)) misses.push('tpot');
+  if (e2e > contract.e2e_us) misses.push('e2e');
+  return {
+    id: row.id,
+    status: 'ok',
+    pass: misses.length === 0,
+    misses,
+    ttft_us: first,
+    tpot_us: gaps ? span / gaps : null,
+    latency_us: e2e,
+    output_tokens: tokens,
+  };
+}
+
+function audit(run, contract, includeRows = false) {
+  checkContract(contract);
+  const offered = integer(run.offered, 'offered', 1, 1_000_000_000);
+  const duration = integer(run.duration_us, 'duration_us', 1);
+  requireThat(
+    Array.isArray(run.requests) && run.requests.length === offered,
+    'Reconcile offered count and request rows before measuring',
+  );
+  const ids = new Set();
+  const counts = { offered, successful: 0, ttftMet: 0, tpotMet: 0, e2eMet: 0 };
+  const failures = { error: 0, timeout: 0, dropped: 0 };
+  const ttfts = [],
+    tpots = [],
+    latencies = [],
+    details = [];
+  let good = 0,
+    outputTokens = 0;
+  for (const [i, row] of run.requests.entries()) {
+    const d = evaluate(row, contract, duration, i);
+    requireThat(!ids.has(d.id), 'Duplicate request id at row ' + (i + 1));
+    ids.add(d.id);
+    if (includeRows) details.push(d);
+    if (d.status !== 'ok') {
+      failures[d.status]++;
+      continue;
+    }
+    counts.successful++;
+    if (!d.misses.includes('ttft')) counts.ttftMet++;
+    if (!d.misses.includes('tpot')) counts.tpotMet++;
+    if (!d.misses.includes('e2e')) counts.e2eMet++;
+    if (d.pass) good++;
+    outputTokens = integer(outputTokens + d.output_tokens, 'total output tokens');
+    ttfts.push(d.ttft_us);
+    latencies.push(d.latency_us);
+    if (d.tpot_us !== null) tpots.push(d.tpot_us);
+  }
+  const interval = bound(counts, contract.target_bp);
+  const seconds = duration / 1e6;
+  return {
+    contract: { ...contract },
+    seconds,
+    counts,
+    failures,
+    interval,
+    good,
+    verdict: good >= interval.required ? 'meets' : 'misses',
+    attainment: good / offered,
+    goodput_rps: good / seconds,
+    throughput_rps: counts.successful / seconds,
+    output_tokens_per_s: outputTokens / seconds,
+    ttft: describe(ttfts),
+    tpot: describe(tpots),
+    e2e: describe(latencies),
+    ...(includeRows ? { details } : {}),
+  };
+}
+
+// Small constructive witness. A and B permute only the five equal token gaps in each triple.
+function example(which, mode = 'same') {
+  requireThat(
+    ['A', 'B'].includes(which) && ['same', 'faster', 'drop'].includes(mode),
+    'Unknown example',
+  );
+  const a = which === 'A';
+  const requests = Array.from({ length: 100 }, (_, i) => {
+    const head = { id: 'r' + String(i + 1).padStart(3, '0'), start_us: 48000 * i };
+    if (!a && mode === 'drop' && i < 6) return { ...head, status: 'dropped' };
+    const fast = !a && mode === 'faster' && i < 99;
+    const firstMs = i < 6 ? [80, 180, 280][i % 3] : i === 99 ? 148 : fast ? 40 : 80;
+    const gapMs = i < 6 ? (a ? [60, 20, 40] : [40, 60, 20])[i % 3] : fast ? 10 : 20;
+    return {
+      ...head,
+      status: 'ok',
+      ttft_us: firstMs * 1000,
+      output_tokens: 6,
+      latency_us: (firstMs + 5 * gapMs) * 1000,
+    };
+  });
+  return { offered: requests.length, duration_us: 5_000_000, requests };
+}
+
+function secondsToUs(s, field) {
+  requireThat(typeof s === 'number' && Number.isFinite(s) && s >= 0, 'Invalid ' + field);
+  return integer(Math.round(s * 1e6), field);
+}
+
+// Only read the numerical columns and classify errors in memory. Never print error strings.
+function fromVllm(x) {
+  const n = integer(x.num_prompts, 'num_prompts', 1, 1_000_000_000);
+  for (const field of ['ttfts', 'latencies', 'output_lens', 'errors']) {
+    requireThat(
+      Array.isArray(x[field]) && x[field].length === n,
+      'Need aligned ' + field + ' for every offered request. Use --save-detailed.',
+    );
+  }
+  let completed = 0;
+  const requests = Array.from({ length: n }, (_, i) => {
+    const id = 'row-' + (i + 1);
+    requireThat(typeof x.errors[i] === 'string', 'Invalid error indicator at ' + id);
+    if (x.errors[i].length !== 0) return { id, status: 'error' };
+    completed++;
+    return {
+      id,
+      status: 'ok',
+      output_tokens: integer(x.output_lens[i], 'output_lens at ' + id, 1),
+      ttft_us: secondsToUs(x.ttfts[i], 'ttfts at ' + id),
+      latency_us: secondsToUs(x.latencies[i], 'latencies at ' + id),
+    };
+  });
+  requireThat(
+    completed === x.completed && (x.failed === undefined || n - completed === x.failed),
+    'Status counts conflict with errors. Inspect the run before use.',
+  );
+  return { offered: n, duration_us: secondsToUs(x.duration, 'duration'), requests };
+}
+
+      const evidence = {"pin":{"sha256":"7fa49461fe1081fbde1a421681066c3a334e0906c89529732521841f4332424b","stateRoot":"sha256-95e6fa727ab165ba7cd712d51cd4080620556416bf18efa738643d54dd1ecd79"},"contract":{"ttft_us":200000,"tpot_us":30000,"e2e_us":500000,"target_bp":9500}};
+      const $ = (id) => document.getElementById(id);
+      let zh = location.hash === '#zh' || navigator.language.toLowerCase().startsWith('zh');
+      const t = (en, cn) => (zh ? cn : en);
+      let mode = 'same',
+        localTrace = null,
+        bad = false,
+        generation = 0;
+      const sliders = ['first', 'pace', 'goal'];
+      const copies = [...document.querySelectorAll('[data-zh]')].map((el) => [el, el.textContent]);
+      for (let i = 1; i <= 100; ++i)
+        $('request').add(new Option('r' + String(i).padStart(3, '0'), String(i - 1)));
+      $('request').value = '1';
+      const pct = (v) => Number((v * 100).toFixed(2)) + '%';
+      const fixed = (v) => Number(v.toFixed(2));
+      function config() {
+        const [first, pace, goal] = sliders.map((k) => Number($(k).value));
+        return {
+          ttft_us: first * 1000,
+          tpot_us: pace * 1000,
+          e2e_us: 500000,
+          target_bp: goal * 100,
+        };
+      }
+      function card(l, d, idx) {
+        const pass = d.verdict === 'meets';
+        const tiles = d.details
+          .map(
+            (r, i) =>
+              '<i data-row="' +
+              i +
+              '" title="' +
+              r.id +
+              '" class="tile ' +
+              (r.status !== 'ok' ? 'drop' : r.pass ? '' : 'miss') +
+              (i === idx ? ' inspected' : '') +
+              '"></i>',
+          )
+          .join('');
+        $(l).innerHTML =
+          '<div class="row"><h2>' +
+          t('Run ' + l, l + ' 组') +
+          '</h2><div class="badge ' +
+          (pass ? '' : 'fail') +
+          '">' +
+          (pass ? t('Meets target', '达标') : t('Below target', '未达标')) +
+          '</div></div>' +
+          '<div class="met"><div class="value">' +
+          d.good +
+          '<small> / 100</small></div><p><b>' +
+          d.goodput_rps.toFixed(1) +
+          '</b> ' +
+          t('good req/s', '达标请求/秒') +
+          '</p></div>' +
+          '<div class="matrix" aria-hidden="true">' +
+          tiles +
+          '</div><div class="scores">' +
+          '<div>' +
+          t('Mean TTFT', '平均 TTFT') +
+          '<b>' +
+          fixed(d.ttft.mean_us / 1000) +
+          ' ms</b></div>' +
+          '<div>' +
+          t('Mean TPOT', '平均 TPOT') +
+          '<b>' +
+          fixed(d.tpot.mean_us / 1000) +
+          ' ms</b></div>' +
+          '<div>' +
+          t('Throughput', '总吞吐量') +
+          '<b>' +
+          fixed(d.throughput_rps) +
+          ' req/s</b></div></div>';
+      }
+      function track(l, r) {
+        if (r.status !== 'ok')
+          return (
+            '<div class="line">' +
+            l +
+            ' · ' +
+            t('Dropped before completion', '未完成即丢弃') +
+            '</div><div class="track"></div>'
+          );
+        const verdict = r.pass
+          ? t('Pass', '通过')
+          : r.misses.join(' + ').toUpperCase() + t(' over', ' 超限');
+        return (
+          '<div class="line"><span>' +
+          l +
+          ' · ' +
+          r.ttft_us / 1000 +
+          ' + 5 × ' +
+          r.tpot_us / 1000 +
+          ' = ' +
+          r.latency_us / 1000 +
+          ' ms</span>' +
+          '<b class="' +
+          (r.pass ? '' : 'fail') +
+          '">' +
+          verdict +
+          '</b></div><div class="track">' +
+          '<i class="first" style="width:' +
+          r.ttft_us / 5000 +
+          '%"></i>' +
+          ('<i class="after" style="width:' + r.tpot_us / 5000 + '%"></i>').repeat(5) +
+          '</div>'
+        );
+      }
+      function draw() {
+        document.documentElement.lang = zh ? 'zh' : 'en';
+        $('language').textContent = t('中文', 'English');
+        $('language').lang = t('zh', 'en');
+        for (const [el, en] of copies) el.textContent = t(en, el.dataset.zh);
+        document
+          .querySelectorAll('[data-mode]')
+          .forEach((el) => el.setAttribute('aria-pressed', String(mode === el.dataset.mode)));
+        document
+          .querySelectorAll('output')
+          .forEach((o, i) => (o.value = $(sliders[i]).value + (i === 2 ? '%' : ' ms')));
+        const c = config(),
+          i = Number($('request').value);
+        const [a, b] = ['A', 'B'].map((k) => audit(example(k, mode), c, true));
+        $('lead').textContent = {
+          same: t(
+            'Both runs have the same latency histograms. Which requests miss two limits at once?',
+            '两组的三项延迟分布完全相同。哪些请求同时超过了两项限制？',
+          ),
+          faster: t(
+            'B makes 93 ordinary requests faster. Check whether those gains help the requests that miss a limit.',
+            'B 组让 93 个普通请求更快完成。看看这些改进能否帮助原本超限的请求。',
+          ),
+          drop: t(
+            'B drops the six difficult requests. The remaining 94 can look perfect when measured alone.',
+            'B 组丢弃了 6 个难处理的请求。只看剩下的 94 个请求，达标率可能看起来是 100%。',
+          ),
+        }[mode];
+        card('A', a, i);
+        card('B', b, i);
+        $('tracks').innerHTML = track('A', a.details[i]) + track('B', b.details[i]);
+        const { lower, upper, required, verdict } = b.interval;
+        $('interval').textContent =
+          lower + (upper === lower ? '' : '–' + upper) + t(' of 100', ' / 100');
+        $('explain').textContent =
+          t(
+            'B has ' +
+              b.counts.ttftMet +
+              ' first-token passes and ' +
+              b.counts.tpotMet +
+              ' decode passes. ',
+            'B 组中，' +
+              b.counts.ttftMet +
+              ' 条满足首个 token 限制，' +
+              b.counts.tpotMet +
+              ' 条满足后续 token 限制。',
+          ) +
+          (verdict === 'undetermined'
+            ? t(
+                'The counts alone cannot settle the ' + required + '% target.',
+                '仅凭计数，无法判断是否达到 ' + required + '% 的目标。',
+              )
+            : verdict === 'meets'
+              ? t('Even the lower bound meets the target.', '即使取下限也达标。')
+              : t('Even the upper bound falls short.', '即使取上限也未达标。'));
+        $('scope').textContent = t(
+          'Checking each row gives ' +
+            b.good +
+            ' passes. ' +
+            b.counts.successful +
+            ' requests finished.',
+          '逐条检查可知，' + b.counts.successful + ' 条完成，' + b.good + ' 条同时达标。',
+        );
+        if (localTrace) {
+          const local = audit(localTrace, c);
+          $('localresult').textContent =
+            local.good +
+            ' / ' +
+            local.counts.offered +
+            ' · ' +
+            pct(local.attainment) +
+            ' · ' +
+            fixed(local.goodput_rps) +
+            t(' good req/s · ', ' 达标请求/秒 · ') +
+            (local.verdict === 'meets' ? t('Meets target', '达标') : t('Below target', '未达标')) +
+            t(' · Errors ', ' · 错误数 ') +
+            local.failures.error;
+        } else
+          $('localresult').textContent = bad
+            ? t(
+                'Cannot evaluate. Check the 10 MiB limit, detailed timing arrays and success counts.',
+                '无法评估。请检查 10 MiB 大小限制、逐条耗时数组和成功数。',
+              )
+            : '';
+      }
+      $('pin').textContent = 'files.v5 · SHA-256 · ' + evidence.pin.sha256;
+      $('language').onclick = () => {
+        zh = !zh;
+        draw();
+      };
+      document.querySelectorAll('[data-mode]').forEach(
+        (el) =>
+          (el.onclick = () => {
+            mode = el.dataset.mode;
+            draw();
+          }),
+      );
+      sliders.forEach((id) => ($(id).oninput = draw));
+      $('request').onchange = draw;
+      document.querySelector('.compare').onclick = (e) => {
+        const tile = e.target.closest('[data-row]');
+        if (tile) {
+          $('request').value = tile.dataset.row;
+          draw();
+        }
+      };
+      function reset() {
+        const c = evidence.contract;
+        [c.ttft_us / 1000, c.tpot_us / 1000, c.target_bp / 100].forEach(
+          (v, i) => ($(sliders[i]).value = v),
+        );
+        mode = 'same';
+        $('request').value = '1';
+        draw();
+      }
+      $('reset').onclick = reset;
+      $('clear').onclick = () => {
+        ++generation;
+        localTrace = null;
+        bad = false;
+        $('input').value = '';
+        draw();
+      };
+      $('input').onchange = async () => {
+        const tag = ++generation;
+        const file = $('input').files[0];
+        localTrace = null;
+        bad = false;
+        draw();
+        if (!file) return;
+        try {
+          if (file.size > 10485760) throw new Error('size');
+          const x = fromVllm(JSON.parse(await file.text()));
+          if (tag !== generation) return;
+          audit(x, config());
+          localTrace = x;
+        } catch {
+          if (tag !== generation) return;
+          bad = true;
+        }
+        draw();
+      };
+      reset();
+    </script>
+  </body>
+</html>

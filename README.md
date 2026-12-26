@@ -1,12 +1,103 @@
-# Python Calculator CI
+# Goodput Replay
 
-提供加法和乘法函数，以及覆盖四个指定示例的 pytest 测试。
+**Two servers have identical latency histograms. One passes a 95% target and the other misses it.** Which requests were slow twice?
 
-本地运行：
+Goodput Replay gives an agent a five-card Knolo V5 pack and a way to answer that question with data. Use the [offline explorer](index.html) in English or 中文, audit a [detailed vLLM result](#bring-a-trace), or reproduce the [verified queries](evidence/report.json). All included measurements are synthetic.
 
-```bash
-python -m pip install -r requirements.txt
-pytest -v
+![The same 20 requests per second lead to 96 and 94 timely requests out of 100. Request r002 explains one difference.](preview.png)
+
+## Try it
+
+Download this branch and open `index.html` locally. The page is self-contained. Select the second cell, then change the decode budget from 30 to 40 ms. Which requests start passing? Switch to **Dropped requests** and compare 94 successes out of 94 completed with 94 out of 100 offered.
+
+The numerical demo and tests need only Node.js. Use Node 22.14+ or 24.
+
+```sh
+node audit.mjs
+node --test test/*.test.mjs
 ```
 
-每次 push 或 pull request 都会触发 GitHub Actions，在 Ubuntu 和 Python 3.11 环境中运行测试。工作流仅授予仓库内容读取权限。
+To check the actual image and Knolo receipts, install pinned dependencies once. All verification runs locally after installation.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run verify
+```
+
+Optional cross-check with independent Python arithmetic, including exact fractions and all 500 token gaps per run, using `python3 test/independent.py`.
+
+## A three-request witness
+
+Every successful request in this example produces six tokens. The time to the first token (TTFT) must be at most 200 ms, mean time per subsequent token (TPOT) at most 30 ms, and total time at most 500 ms. The target is at least 95 of 100 offered requests meeting **all three** limits.
+
+| Request | A · TTFT + 5 × TPOT | A | B · TTFT + 5 × TPOT | B |
+|:--|--:|:--|--:|:--|
+| r001 | 80 + 5 × 60 = 380 ms | Decode late | 80 + 5 × 40 = 280 ms | Decode late |
+| r002 | 180 + 5 × 20 = 280 ms | **Pass** | 180 + 5 × 60 = 480 ms | Decode late |
+| r003 | 280 + 5 × 40 = 480 ms | Both late | 280 + 5 × 20 = 380 ms | First late |
+
+Each column of times has the same multiset across runs, including the totals. Each of the five token gaps within a row is equal. Repeat the triple twice, add 93 shared requests with (80, 20) and one with (148, 20). Start a request every 48 ms. The final one finishes at 5 seconds in both runs.
+
+| Quantity | A | B |
+|:--|--:|--:|
+| Completed requests/s | 20 | 20 |
+| Output tokens/s | 120 | 120 |
+| First token late | 2 | 2 |
+| Decode late | 4 | 4 |
+| Late on both | 2 | 0 |
+| Timely requests | **96** | **94** |
+| Goodput, requests/s | **19.2** | **18.8** |
+
+If only separate pass counts remain, the overlap [bounds](cards/bounds.md) give **94–96**. The two traces attain the endpoints with the same full latency distributions. No choice of marginal percentiles can resolve the 95-request decision here. Ask for joint counts or aligned rows.
+
+## What the agent verifies
+
+1. [Rebuild](src/pack.mjs) a V5 image from exactly five public files. The export checks run without overrides. Memory, transcripts and skills have empty input roots.
+2. Check the bytes and state root against the [pin](evidence/pin.json), then mount the shipped image through `@knolo/mcp` on stdio. Search for each question and fetch its authorized hit. The contract spans two `knolo_get` pages at the default 1,600-byte limit. The reader follows byte offsets and compares the retrieved text with its source.
+3. Run `knolo receipt verify` and `knolo receipt cite` for each shipped redacted query bundle. Match the stored terms and authorized object to the live query. A valid receipt for a different question is insufficient.
+4. Read the limits from the retrieved contract and [recompute](src/goodput.mjs) the per-request decisions. The [report](evidence/report.json) keeps the query proofs and the computed results separate.
+
+| MCP query | Card | Portable receipt |
+|:--|:--|:--|
+| identical histograms goodput | [Witness and contract](cards/joint.md) | [joint](evidence/joint.receipt.json) |
+| overlap threshold counts | [Intersection bounds](cards/bounds.md) | [bounds](evidence/bounds.receipt.json) |
+| streaming latency clock | [Measurement boundaries](cards/clock.md) | [clock](evidence/clock.receipt.json) |
+| failures timeouts offered | [Population and failures](cards/cohort.md) | [cohort](evidence/cohort.receipt.json) |
+| scope receipt decision | [What a receipt covers](cards/replay.md) | [replay](evidence/replay.receipt.json) |
+
+```text
+files.v5   7fa49461fe1081fbde1a421681066c3a334e0906c89529732521841f4332424b
+stateRoot  sha256-95e6fa727ab165ba7cd712d51cd4080620556416bf18efa738643d54dd1ecd79
+```
+
+To check one receipt directly or produce a fresh set in a new directory, use the following commands.
+
+```sh
+node node_modules/@knolo/cli/bin/knolo.mjs receipt verify evidence/joint.receipt.json --pack evidence/files.v5
+node node_modules/@knolo/cli/bin/knolo.mjs receipt cite evidence/joint.receipt.json --pack evidence/files.v5
+node replay.mjs record ../new-evidence
+```
+
+A fresh run keeps the image pin. New receipt IDs and timestamps change the bundle hashes. A receipt verifies the recorded query and policy decision. The request data, completeness of the measurement, correctness of generated answers and real deployment performance require separate evidence.
+
+## Bring a trace
+
+For a local vLLM run use `vllm bench serve --save-result --save-detailed` with your own benchmark options, then supply the resulting single JSON object. The [vLLM metric definitions](https://docs.vllm.ai/en/v0.35.0/benchmarking/cli/) and [result writer](https://github.com/vllm-project/vllm/blob/main/vllm/benchmarks/serve.py) describe the conventions.
+
+```sh
+node audit.mjs vllm my-traces/result.json
+node audit.mjs sample A > sample.json
+node audit.mjs trace sample.json --rows
+```
+
+The adapter expects seconds in `duration`, `ttfts` and `latencies`, plus `num_prompts`, `completed`, `output_lens` and `errors`. Each array must align with the offered count. An empty error string means success. Optional `failed` and the completion count must agree. Each time is rounded to the nearest microsecond once. Use one streamed text generation per prompt. Unsupported shapes, zero-token successes and missing rows are rejected. The code ignores prompt and response content. Keep raw files private.
+
+For the native format set `offered`, `duration_us` and `requests`. Each request needs a unique string `id` and status `ok`, `error`, `timeout` or `dropped`. Successful rows need integer `ttft_us`, `latency_us` and positive `output_tokens`. Optional `start_us` is measured from the observation start. Duration covers the full run, including drain. One-token replies skip TPOT. P95 uses nearest rank. Timeouts and drops stay in the denominator. Upstream omissions absent from both the log and the declared total cannot be detected.
+
+For aggregate counts only, run `node audit.mjs counts counts.json` on an object such as `{"offered":100,"successful":100,"ttftMet":98,"tpotMet":96,"e2eMet":100}`. For custom limits append `--contract policy.json` with the four integer fields in [the default contract](cards/joint.md). The target is in basis points. Custom results are separate from the pinned demonstration.
+
+## Reuse
+
+The [explorer template](src/explorer.html) and the CLI share one scorer. Run `node render.mjs` to regenerate the HTML and `node render.mjs --check` to check for drift.
+
+Submitted to the [Knolo Open-Source Challenge, Lane 3](https://github.com/HiveForensics-AI/knolo-core/issues/294) by Shan-zaiwang. OpenAI Codex designed the example, wrote the code, cards and documentation, and ran the checks with the entrant’s authorization. The code, examples and knowledge pack are available under [Apache-2.0](LICENSE).

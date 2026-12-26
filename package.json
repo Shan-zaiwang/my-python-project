@@ -1,0 +1,24 @@
+{
+  "name": "goodput-replay",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Replay paired synthetic serving traces and check the knowledge behind an agent's recommendation.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "dependencies": {
+    "@knolo/box": "0.1.2",
+    "@knolo/cli": "6.2.11",
+    "@knolo/core": "6.2.4",
+    "@knolo/mcp": "0.2.4",
+    "@knolo/tools": "0.2.2"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "verify": "node render.mjs --check && node replay.mjs verify",
+    "demo": "node audit.mjs demo",
+    "explorer": "node render.mjs"
+  }
+}
