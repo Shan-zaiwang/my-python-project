@@ -2,3 +2,5 @@ node_modules/
 *.log
 my-traces/
 /*.tally.json
+/*.jsonl
+__pycache__/

@@ -48,6 +48,26 @@ node audit.mjs trace my-traces/native.json --tally > native.tally.json
 * **Reviewer** — `review` rebuilds the pack, verifies the receipts and reads the limits over MCP. It checks the citation and limits, reconciles the buckets against the offered count, reconstructs each marginal count, and independently recomputes the decision. A stale decision, mismatched citation or extra field fails closed.
 * **Scope** — A tally lets someone check the arithmetic of a claim. A consistent invented table could pass. Neither the tally nor the retrieval receipt authenticates observations, guarantees anonymity, or establishes that two workloads are comparable.
 
+### A Python benchmark host and a separate reviewer
+
+**Pooling the two runs gives 190/200 and hides a miss.** A reviewer who requires every run to pass can check the two results in one Knolo session.
+
+On the benchmark host, copy just [vllm_tally.py](vllm_tally.py). It uses Python 3.10+ and the standard library. The [vLLM writer](https://github.com/vllm-project/vllm/blob/8215411643d993d06e1fbcc9b0806f58b68cdfef/vllm/benchmarks/serve.py#L2576-L2605) with `--save-detailed --append-result` appends one result per line. Try this [two-run synthetic input](examples/two-runs.jsonl) before using a private file.
+
+```sh
+python3 -I vllm_tally.py < examples/two-runs.jsonl > counts.jsonl
+```
+
+Only transfer `counts.jsonl` if the counts, durations and run order are shareable. On the reviewer's machine, after the npm install above, run
+
+```sh
+node replay.mjs review-series counts.jsonl
+```
+
+One run meets the target and the other misses it, so the command exits 1. It verifies the pack once and checks every line against the retrieved contract. Each line is also valid input to `review`. The every-run rule is a reviewer choice. The citation refers to the per-request limits and target. No receipt can tell whether the operator omitted a run.
+
+The exporter expects one compact object per line with integer counts and token lengths. A malformed run stops export before any summaries are printed. Keep the input and output files separate. The [cross-checks](test/series.test.mjs) run during `npm test` when Python 3.10+ is on the path.
+
 ## A three-request witness
 
 Every successful request in this example produces six tokens. The time to the first token (TTFT) must be at most 200 ms, mean time per subsequent token (TPOT) at most 30 ms, and total time at most 500 ms. The target is at least 95 of 100 offered requests meeting **all three** limits.
@@ -104,7 +124,7 @@ A fresh run keeps the image pin. New receipt IDs and timestamps change the bundl
 
 ## Bring a trace
 
-For a local vLLM run use `vllm bench serve --save-result --save-detailed` with your own benchmark options, then supply the resulting single JSON object. The [vLLM metric definitions](https://docs.vllm.ai/en/v0.35.0/benchmarking/cli/) and [result writer](https://github.com/vllm-project/vllm/blob/main/vllm/benchmarks/serve.py) describe the conventions.
+For a local vLLM run use `vllm bench serve --save-result --save-detailed` with your own benchmark options, then supply the resulting single JSON object. The [vLLM metric definitions](https://docs.vllm.ai/en/v0.35.0/benchmarking/cli/) and [result writer](https://github.com/vllm-project/vllm/blob/8215411643d993d06e1fbcc9b0806f58b68cdfef/vllm/benchmarks/serve.py) describe the conventions.
 
 ```sh
 node audit.mjs vllm my-traces/result.json
