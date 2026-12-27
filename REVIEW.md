@@ -42,6 +42,28 @@ One run meets the target and the other misses it, so the command exits 1. It ver
 
 The exporter expects one compact object per line with integer counts and token lengths. A malformed run stops export before any summaries are printed. Keep the input and output files separate. The [cross-checks](test/series.test.mjs) run during `npm test` when Python 3.10+ is on the path.
 
+## When two rounding changes cancel
+
+On the benchmark host, use `--check-rounding` if you want to compare the pack with a seconds-based report. This checks each successful request twice, with the same thresholds in both comparisons.
+
+```sh
+python3 -I vllm_tally.py --check-rounding < examples/two-runs.jsonl > checked.jsonl
+python3 -I vllm_tally.py --check-rounding < examples/rounding.json
+```
+
+The first command emits the usual tallies. The second exits 2, writes nothing to stdout and reports two changed rows on stderr. The [20-row fixture](examples/rounding.json) has 18 easy passes and these two borderline requests.
+
+| Row | First token (s) | Finish (s) | Output tokens | Seconds | Integer microseconds |
+|--:|--:|--:|--:|:--|:--|
+| 1 | 0.2000004 | 0.3 | 6 | late start | meets |
+| 2 | 0.0156305 | 0.0456305 | 2 | meets | late decode |
+
+In row 1 a first token just beyond the limit rounds to 200,000 µs. In row 2 the binary64 difference in seconds equals the 0.03 s limit. After scaling the two binary64 inputs by one million, the first is just below 15,630.5 and the second is exactly 45,630.5. The rounded values differ by 30,001 µs. Both policies give **19/20**, so comparing only the totals would miss the switch.
+
+The check uses [vLLM's comparison order](https://github.com/vllm-project/vllm/blob/8215411643d993d06e1fbcc9b0806f58b68cdfef/vllm/benchmarks/serve.py#L723-L761) and [per-token quotient](https://github.com/vllm-project/vllm/blob/8215411643d993d06e1fbcc9b0806f58b68cdfef/vllm/benchmarks/lib/utils.py#L161-L165) at the pack's limits. It skips the decode limit for a single output token. It also checks the time order before rounding. Invalid input exits 1. A changed flag stops the entire export at the first affected run, even when another miss already excludes that row. Earlier runs are withheld too. Keep the aggregate diagnostic private unless you can share it.
+
+Without this option the pack always applies its integer-microsecond rule. Choose the policy before comparing systems. The check cannot recover the benchmark operator's chosen limits or verify an existing `request_goodput` field. A recipient of a tally alone cannot establish whether the sender ran the check.
+
 ## Check which flags could cover a shortfall
 
 Suppose someone proposes fixing only time to first token. Which runs would still fail if that change cleared every TTFT miss while leaving all other flags unchanged? Use the same aggregate file as above and the composition root you retained when the series arrived.

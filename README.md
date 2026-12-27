@@ -66,7 +66,9 @@ node replay.mjs review-series first.jsonl "$pin"     # exits 2, different series
 
 The [checked result](examples/two-runs.review.json) includes both image pins and an unsigned Knolo `cited` attestation. The root changes if you change a bucket, duration, multiplicity or run order. An operator could still omit runs before recording the root. A replacement file accompanied by its own replacement root provides no continuity with the earlier review.
 
-For real data, see the [review guide](REVIEW.md). It covers [tallies](REVIEW.md#review-a-result-without-sharing-the-log), [saving a Knolo composition](REVIEW.md#save-and-inspect-a-composition) and [trace formats](REVIEW.md#bring-a-trace). Raw prompts and responses stay on the benchmark host. Only share counts and durations if you have permission.
+Before exporting real data, try [`--check-rounding`](REVIEW.md#when-two-rounding-changes-cancel). In a 20-request example, the original seconds and rounded microseconds both give **19/20**, but a different request misses each time. The optional check stops the export when any latency flag changes.
+
+The [review guide](REVIEW.md) also covers [tallies](REVIEW.md#review-a-result-without-sharing-the-log), [saving a Knolo composition](REVIEW.md#save-and-inspect-a-composition) and [trace formats](REVIEW.md#bring-a-trace). Raw prompts and responses stay on the benchmark host. Only share counts and durations if you have permission.
 
 ## Could fixing late starts alone be enough?
 

@@ -3,6 +3,9 @@
 Copy this file alone to a Python 3.10+ benchmark host. No network or imports
 outside the standard library. The independent reviewer verifies the citation
 and numbers. Like any aggregate, these counts can reveal information.
+
+Pass --check-rounding to stop if converting seconds to microseconds would
+change any latency flag, even if the same number of requests would pass.
 """
 
 import json
@@ -30,6 +33,10 @@ BUCKETS = (
 MAX_INT = 2**53 - 1
 
 
+class RoundingConflict(Exception):
+    """Only aggregate counts belong in the diagnostic."""
+
+
 def check(ok):
     if not ok:
         raise ValueError
@@ -48,7 +55,20 @@ def micros(seconds):
     return integer(int(whole) + int(fraction >= 0.5))
 
 
-def tally(data):
+def seconds_misses(first, last, length):
+    # Use the published vLLM comparison order at the pack's three limits.
+    # Its per-token quotient is evaluated in binary64 seconds.
+    flags = set()
+    if first > CONTRACT["ttft_us"] / 1e6:
+        flags.add("ttft")
+    if length > 1 and (last - first) / (length - 1) > CONTRACT["tpot_us"] / 1e6:
+        flags.add("tpot")
+    if last > CONTRACT["e2e_us"] / 1e6:
+        flags.add("e2e")
+    return flags
+
+
+def tally(data, check_rounding=False):
     offered = integer(data["num_prompts"], 1, 1_000_000_000)
     completed = integer(data["completed"], 0, offered)
     duration = integer(micros(data["duration"]), 1)
@@ -56,6 +76,8 @@ def tally(data):
     check(all(type(c) is list and len(c) == offered for c in cols))
     bins = dict.fromkeys(BUCKETS, 0)
     errors = tokens = 0
+    changed = seconds_only = micros_only = 0
+    flips = dict.fromkeys(("ttft", "tpot", "e2e"), 0)
     for err, first_s, last_s, length in zip(*cols):
         check(isinstance(err, str))
         if err:
@@ -72,9 +94,25 @@ def tally(data):
         if last > CONTRACT["e2e_us"]:
             missed.append("e2e")
         bins["+".join(missed) or "none"] += 1
+        if check_rounding:
+            check(first_s <= last_s <= data["duration"])
+            raw = seconds_misses(first_s, last_s, length)
+            differences = raw.symmetric_difference(missed)
+            if differences:
+                changed += 1
+                seconds_only += int(not raw)
+                micros_only += int(not missed)
+                for flag in differences:
+                    flips[flag] += 1
     check(completed + errors == offered)
     if "failed" in data:
         check(integer(data["failed"]) == errors)
+    if changed:
+        raise RoundingConflict(
+            f"changed rows={changed}, ttft={flips['ttft']}, tpot={flips['tpot']}, "
+            f"e2e={flips['e2e']}, timely only in seconds={seconds_only}, "
+            f"timely only in microseconds={micros_only}"
+        )
     needed = (offered * CONTRACT["target_bp"] + 9999) // 10000
     verdict = "meets" if bins["none"] >= needed else "misses"
     return {
@@ -100,8 +138,9 @@ def unique(pairs):
 
 
 def main():
-    if len(sys.argv) != 1:
-        sys.exit("Usage: python3 vllm_tally.py < detailed.jsonl > counts.jsonl")
+    check_rounding = sys.argv[1:] == ["--check-rounding"]
+    if len(sys.argv) > 1 and not check_rounding:
+        sys.exit("Usage: python3 vllm_tally.py [--check-rounding] < detailed.jsonl > counts.jsonl")
     # Buffer only the public results across runs. A bad final line must never
     # leave a plausible but incomplete set of summaries on standard output.
     output = []
@@ -111,10 +150,13 @@ def main():
             value = json.loads(
                 raw.decode("utf8"), object_pairs_hook=unique, parse_constant=reject_constant
             )
-            result = tally(value)
+            result = tally(value, check_rounding)
             del value
             output.append(json.dumps(result, separators=(",", ":")))
         check(output)
+    except RoundingConflict as problem:
+        print(f"Rounding conflict at line {line}: {problem}. No tallies exported.", file=sys.stderr)
+        sys.exit(2)
     except (KeyError, TypeError, ValueError, OverflowError, OSError, RecursionError):
         sys.exit(f"Invalid detailed input at line {line}. No tallies exported.")
     for record in output:
