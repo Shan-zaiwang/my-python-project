@@ -1,0 +1,70 @@
+[
+  {
+    "scan": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0125/volumes/20250821151825-9.362um-1.2m-113keV-masked.zarr/0",
+    "id": "PHerc0125-x04754-y04632-z12305",
+    "surface_shape": [
+      463,
+      351
+    ],
+    "xy_shape": [
+      115,
+      451
+    ],
+    "z": 12307,
+    "sha256_input_voxels": "db06076836c736762672e4e978ef97554cd0cd920fffffc56463a223e4a63efa",
+    "sha256_surface": "c8f01cb3692df715d27c8d07e07a3d8c74b79053c11c6e47c0ae4f1c711bd2a4",
+    "sha256_section": "a36688ce63cac14dacbc9dde0f87badb5f62cff28bb18d22f6ba5b936bd4a35a",
+    "chunk_count": 20
+  },
+  {
+    "scan": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0306B/volumes/20250521133212-8.640um-1.2m-116keV-masked.zarr/0",
+    "id": "PHerc0306B-x02198-y04543-z07698",
+    "surface_shape": [
+      415,
+      399
+    ],
+    "xy_shape": [
+      406,
+      289
+    ],
+    "z": 7701,
+    "sha256_input_voxels": "66ed5515d460b34f19c6f2250633ee333d948f804ab5a90a9a82d6bb6baa8a89",
+    "sha256_surface": "02f90e10e8320715295954981f6acb7a116a8d53759926b77b442538b315b9be",
+    "sha256_section": "00b2efdc0bb89248f015d287895148f5853f71431c9f6380f2b571c526dfc9b8",
+    "chunk_count": 28
+  },
+  {
+    "scan": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0814/volumes/20250804134230-9.362um-1.2m-113keV-masked.zarr/0",
+    "id": "PHerc0814-x02059-y03249-z14997",
+    "surface_shape": [
+      479,
+      335
+    ],
+    "xy_shape": [
+      388,
+      244
+    ],
+    "z": 14997,
+    "sha256_input_voxels": "942144c413eb58bcff41238764ba33a489358633020a61c0b3ca028611b14194",
+    "sha256_surface": "ab2286111655ac592b179c508a068832529e968ce2e82e92496f9fb13b8d024b",
+    "sha256_section": "12b7e637ad0ac9721f0d06707b4e35c282ace627abfabb38c791e5d00cabaee6",
+    "chunk_count": 29
+  },
+  {
+    "scan": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc1203/volumes/20250820131727-9.362um-1.2m-113keV-masked.zarr/0",
+    "id": "PHerc1203-x03553-y02619-z07494",
+    "surface_shape": [
+      399,
+      447
+    ],
+    "xy_shape": [
+      247,
+      477
+    ],
+    "z": 7493,
+    "sha256_input_voxels": "c1a0a33338ab895ad3347a069fa6e0607f9963316077012a97fe2ea7da51ab70",
+    "sha256_surface": "f5e5cf845a4bb00e049d3e3b14147ba63e0908cd2d7b7ab5bc1df73c2748de9b",
+    "sha256_section": "241576def722d5c1dbbcaaeaca661b8860ec50fcd7256e1572cd8628691d20a6",
+    "chunk_count": 28
+  }
+]

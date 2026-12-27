@@ -1,0 +1,7 @@
+# Versions measured on the benchmark host (CPython 3.14, Linux x86-64).
+# No libigl, SciPy or requests dependency for the solver or its offline tests.
+numpy==2.5.5
+tifffile==2026.12.12
+requests==2.32.5
+scipy==1.18.1
+libigl==2.6.3

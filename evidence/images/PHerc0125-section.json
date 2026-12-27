@@ -1,0 +1,50 @@
+{
+  "id": "PHerc0125-x04754-y04632-z12305",
+  "shard": 1,
+  "z": 12307,
+  "scan": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0125/volumes/20250821151825-9.362um-1.2m-113keV-masked.zarr/0",
+  "surface_limits": [
+    56.084535675048826,
+    175.88249511718752
+  ],
+  "xy_limits": [
+    38.0,
+    176.0
+  ],
+  "slim": {
+    "cut_z": 12307,
+    "original_segments": 410,
+    "output_segments": 404,
+    "original_to_output": {
+      "probes": 1230,
+      "median": 0.023080661896929547,
+      "p95": 0.12295618889112467,
+      "maximum": 1.9840003285970333
+    },
+    "output_to_original": {
+      "probes": 1212,
+      "median": 0.014031767554454101,
+      "p95": 0.09331447502774773,
+      "maximum": 0.16670948957595505
+    },
+    "steps": 10
+  },
+  "pyramid": {
+    "cut_z": 12307,
+    "original_segments": 410,
+    "output_segments": 404,
+    "original_to_output": {
+      "probes": 1230,
+      "median": 0.022563072900789856,
+      "p95": 0.1356761037997487,
+      "maximum": 1.8171881056144428
+    },
+    "output_to_original": {
+      "probes": 1212,
+      "median": 0.012845230916837484,
+      "p95": 0.09728243358455001,
+      "maximum": 0.1810483534097945
+    },
+    "steps": 35
+  }
+}

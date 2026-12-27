@@ -1,1 +1,2 @@
-pytest
+numpy>=1.26
+tifffile>=2024.1.30

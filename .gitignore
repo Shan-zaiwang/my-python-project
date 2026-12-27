@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.dylib
+*.so
+.venv/
+demo-output/
+local/
+*.npz
+*.npy
+*.tif
+*.tiff
+*.obj
+voxel-cache/
+*.bin
+*.zarr/
+.bench/
