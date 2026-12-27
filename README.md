@@ -68,6 +68,25 @@ The [checked result](examples/two-runs.review.json) includes both image pins and
 
 For real data, see the [review guide](REVIEW.md). It covers [tallies](REVIEW.md#review-a-result-without-sharing-the-log), [saving a Knolo composition](REVIEW.md#save-and-inspect-a-composition) and [trace formats](REVIEW.md#bring-a-trace). Raw prompts and responses stay on the benchmark host. Only share counts and durations if you have permission.
 
+## Could fixing late starts alone be enough?
+
+The first two synthetic runs below have **the same 94 timely requests, two late starts, three late decodes and three late finishes** per 100 offers. Clear only the late-start flag and hold every other measurement flag fixed. Run 1 could reach 96. Run 2 stays at 94 because both late starts also missed the decode limit. Run 3 lost six requests to timeouts.
+
+| Timely requests out of 100 | Run 1 | Run 2 | Run 3 |
+|:--|--:|--:|--:|
+| Measured on the fixture | 94 | 94 | 94 |
+| Ceiling if only the late-start flag can change | 96 | 94 | 94 |
+| Ceiling if all three latency flags can change | 100 | 100 | 94 |
+
+After setup, reconstruct the [three tallies](examples/scopes.mjs) and check them against this example's composition root.
+
+```sh
+node examples/scopes.mjs > scopes.jsonl
+node replay.mjs diagnose-series scopes.jsonl sha256-5a7f5348e5590ce996091d73b3645a4bc0b72cbb1e94bbd4c1aa94f05f100a43
+```
+
+Expect exit 1 for the observed misses. The [checked diagnosis](examples/scopes.review.json) considers all 64 subsets of six flags. Two minimal sets cover the shortfall in every run under these assumptions. Both include timeouts, plus either late decodes or late finishes. [See how to read the witnesses and apply this to your own counts](REVIEW.md#check-which-flags-could-cover-a-shortfall). A ceiling describes the rows that could count under a stated change. It cannot predict the effect of a real optimization.
+
 ## Public contract pin
 
 The [five query receipts and CLI output](evidence/report.json) link to the rules. The scorer applies those rules to each request. See the [verification steps](REVIEW.md#what-the-agent-verifies) for the full check.

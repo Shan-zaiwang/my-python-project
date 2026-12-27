@@ -2,6 +2,7 @@
 // to a public contract. The Knolo citation covers retrieval, never the counts.
 import { isDeepStrictEqual } from 'node:util';
 import { audit, bound, checkContract } from './goodput.mjs';
+import { scopeReview } from './scopes.mjs';
 
 const limits = ['ttft', 'tpot', 'e2e'];
 const buckets = Array.from(
@@ -146,18 +147,16 @@ export function runTables(text, contract, joint) {
 
 // One contract retrieval can serve a whole sweep. Review each operating point
 // independently. Pooling 96/100 and 94/100 would hide the second miss.
-export function reviewSeries(text, contract, joint) {
+export function reviewSeries(text, contract, joint, { diagnose = false } = {}) {
+  const scopes = diagnose && scopeReview(limits, failures);
   const runs = checkedSeries(
     text,
     contract,
     joint,
-    (run, _row, { decision, counts, interval, goodput_rps }) => ({
-      run,
-      decision,
-      counts,
-      interval,
-      goodput_rps,
-    }),
+    (run, row, { decision, counts, interval, goodput_rps }) => {
+      if (scopes) scopes.observe(run, row, decision);
+      return { run, decision, counts, interval, goodput_rps };
+    },
   );
   const met = runs.filter((row) => row.decision.verdict === 'meets').length;
   return {
@@ -170,5 +169,6 @@ export function reviewSeries(text, contract, joint) {
     basis: basis(joint),
     contract,
     runs,
+    ...(scopes && { diagnosis: scopes.finish() }),
   };
 }

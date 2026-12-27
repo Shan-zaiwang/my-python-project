@@ -42,6 +42,29 @@ One run meets the target and the other misses it, so the command exits 1. It ver
 
 The exporter expects one compact object per line with integer counts and token lengths. A malformed run stops export before any summaries are printed. Keep the input and output files separate. The [cross-checks](test/series.test.mjs) run during `npm test` when Python 3.10+ is on the path.
 
+## Check which flags could cover a shortfall
+
+Suppose someone proposes fixing only time to first token. Which runs would still fail if that change cleared every TTFT miss while leaving all other flags unchanged? Use the same aggregate file as above and the composition root you retained when the series arrived.
+
+```sh
+node replay.mjs diagnose-series counts.jsonl "$pin" > diagnosis.json
+```
+
+This mode retrieves the five cards, checks their receipts, reviews every input row and reconstructs the Knolo composition before printing a result. If you omit the root, it reports the current binding with no comparison to a previous submission. The ordinary `decision` and exit code always describe the observed data. A passing series exits 0, a miss exits 1 and a validation failure exits 2 with no JSON. The diagnosis is computed locally from the checked counts after retrieval. The receipts cover the rules, and the composition binds the inputs. Neither certifies the hypothetical outcomes.
+
+**Read the first blocking run.** In the [worked example](examples/scopes.review.json), look under `diagnosis`.
+
+* `ceilings` shows each run's original good count, required count and best count under each isolated change. The entry `oneFlag.ttft` is 96 for run 1 and 94 for run 2.
+* `singleFlagBlockers.ttft` points to run 2. The best count is 94, one below 95. Both late starts also missed TPOT. Clearing just the TTFT flag leaves the other miss in place.
+* `latencyOnlyBlocker` points to run 3. Only 94 requests finished. Clearing all three latency flags cannot recover the six timeouts. A null blocker means every run reaches the target in that hypothetical case.
+* `minimal` lists every inclusion-minimal set of flags whose removal would suffice across **all** runs. Each `proof` gives a run that would still fail if one named flag were left out. An already passing series needs only the empty set. These sets need not have the same size or cost.
+
+**How the counts work.** Each completion has a subset of the three late flags `ttft`, `tpot`, `e2e`. Each loss has exactly one of `error`, `timeout`, `dropped`. A choice of flags is called a scope. For a given scope, count the rows whose entire set of misses is contained in the scope, including the already timely rows. A selected loss is optimistically assumed to become a timely completion. Keep the offered count, deadlines, target and all unselected flags unchanged. For example, a joint TTFT and TPOT miss counts once if both flags are selected and zero times if only one is selected.
+
+The [implementation](src/scopes.mjs) sums the disjoint counts over all subsets, with 64 totals per run and no expansion into requests. Adding flags can only increase a ceiling, so testing every single deletion proves minimality. The [independent test](test/scopes.test.mjs) instead expands small examples into individual rows and checks all 64 choices in each case.
+
+**Limits.** Real changes can affect several clocks and queueing at once. The computation makes no claim about achievable speedups, causal mechanisms, or how many previously failed requests can really complete on time. Measure again after any change. The vLLM adapter reports nonempty error strings as `error` and cannot infer separate timeout or drop categories from those strings. Use native statuses when the benchmark recorded that distinction.
+
 ## Save and inspect a composition
 
 `pin-series` checks the same contract and tally schema as `review-series`. It prints the Knolo composition root on stdout and exits 0 when binding succeeds, even if a run misses its target. Save this value in a trusted place. To keep Knolo's native files as well, supply a new directory. Run these commands where the tools and `counts.jsonl` are available.

@@ -10,7 +10,8 @@ import { build, cli, digest, mount, prove, read, retrieve, root, write } from '.
 const [mode = 'verify', destination, ...extra] = process.argv.slice(2);
 const recording = mode === 'record';
 const binding = mode === 'pin-series';
-const series = binding || mode === 'review-series';
+const diagnose = mode === 'diagnose-series';
+const series = binding || diagnose || mode === 'review-series';
 const reviewing = series || mode === 'review';
 const log = reviewing ? console.error : console.log;
 const [argument] = extra;
@@ -20,7 +21,7 @@ if (
   !(recording || reviewing ? destination : mode === 'verify' && !destination)
 ) {
   console.error(
-    'Usage: node replay.mjs [verify | record NEW_DIRECTORY | review TALLY.json | pin-series TALLIES.jsonl [NEW_DIRECTORY] | review-series TALLIES.jsonl [COMPOSITION_ROOT]]',
+    'Usage: node replay.mjs [verify | record NEW_DIRECTORY | review TALLY.json | pin-series TALLIES.jsonl [NEW_DIRECTORY] | review-series TALLIES.jsonl [COMPOSITION_ROOT] | diagnose-series TALLIES.jsonl [COMPOSITION_ROOT]]',
   );
   process.exit(2);
 }
@@ -107,15 +108,17 @@ try {
       throw new Error('Cannot read tally JSON');
     }
     let bound;
-    if (binding || argument) {
+    if (binding || argument || diagnose) {
       bound = pinSeries(home, input, contract, report.joint, binding ? argument : undefined);
-      if (!binding && bound.compositionRoot !== argument)
+      if (!binding && argument && bound.compositionRoot !== argument)
         throw new Error('Submitted runs do not match the supplied composition root');
     }
     if (binding) {
       console.log(bound.compositionRoot);
     } else {
-      const review = (series ? reviewSeries : reviewTally)(input, contract, report.joint);
+      const review = series
+        ? reviewSeries(input, contract, report.joint, { diagnose })
+        : reviewTally(input, contract, report.joint);
       if (bound) review.binding = bound;
       console.log(JSON.stringify(review, null, 2));
       process.exitCode = review.decision.verdict === 'meets' ? 0 : 1;
