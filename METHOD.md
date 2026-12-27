@@ -70,6 +70,17 @@ xyz = np.einsum("ij,ijk->ik", weights[ok], triangles)
 np.testing.assert_array_equal(xyz.astype("f4"), stored[ok])
 ```
 
+## Transferring a scalar layer
+
+Use `transfer.py` on locally generated maps from one run. An input plane has the source row and column order. Its pixel `[r, c]` belongs to the same 3D vertex as `xyz[r, c]`. Dimensions must match. Equal sizes alone cannot establish that two files are registered. A scan slice, a differently pitched texture, an RGB image or an annotation in a viewer's screen coordinates needs an explicit registration step first. Supply one scalar channel at a time.
+
+For an output node, read its triangle and final three stored weights. This works even when a correction shifted the sampling location inside that triangle.
+
+* `linear` returns the weighted sum as float64. All vertices with **positive** weight must have a finite observation. A missing vertex with exactly zero weight does not invalidate an edge sample.
+* `labels` preserves the input integer or boolean dtype. Take the label at the vertex with the largest weight. Exact ties use the smallest row-major vertex index, independent of triangle orientation. This is a voting rule in barycentric coordinates. It does not minimize 3D Euclidean distance. If the selected observation is missing, keep the output missing. Thin features can disappear.
+
+The optional integer or boolean source mask treats zero as unknown. Missing geometry, trimmed bridges and missing observations leave a zero in both output planes. A genuine zero is distinguished by `valid.tif`. The geometric support of the source chart is unchanged. The output directory contains only the two scalar TIFFs and counts in `report.json`. This is a one-way sampling operation. Preserve the source and inspect the output before reusing it.
+
 ## Related work
 
 - Bramble, Pasciak and Xu, [Parallel Multilevel Preconditioners](https://doi.org/10.2307/2008789), 1990, for the multilevel idea.

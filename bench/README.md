@@ -60,6 +60,56 @@ For the 12 primary patches the median of paired SLIM 10 CPU time divided by pyra
 
 In the exact exports, median area ratios were 0.9773 for pyramid and 0.9768 for SLIM 10. Median export excess on pyramid changed from 0.04226 to 0.02526 under the bounded correction. The corresponding SLIM 10 values were 0.03989 and 0.02425. Both benefited in mean excess. On pyramid, within-5% area decreased on 11 patches. Keep this tradeoff in mind. The later guarded replay was designed after observing this effect.
 
+## Does the correction preserve acceptable faces?
+
+After examining the first 12 export pairs we added a guarded sampler. The
+[additional protocol](GUARD-PLAN.md) covers all 102 other full charts. Their
+solver scores were already known, and some had appeared as center crops.
+The three exports per chart use the same UV solution. The unguarded and guarded
+settings both limit movement to one eighth of the pitch in UV and XYZ.
+The exact sampler places every vertex at the inverse image of a grid point.
+
+| Median over 102 patches | Excess | Mean stretch | P95 stretch | Area within 5% | Area ratio |
+|---|---:|---:|---:|---:|---:|
+| Exact | 0.104431 | 4.161% | 11.245% | 91.887% | 0.96785 |
+| Bounded | 0.054360 | 3.915% | 11.513% | 91.549% | 0.97016 |
+| Guarded | 0.081918 | 4.126% | 11.184% | 91.887% | 0.96809 |
+
+Compared with exact sampling, the unguarded variant reduced excess on 95
+patches and tied on seven. It also increased P95 stretch on 74, reduced the
+area fraction within 5% on 94 and took 9,609 previously acceptable triangles
+outside the 5% band across 91 patches. On 88 patches a total of 1,779
+triangles had a nonpositive dot product with their corresponding exact-sample
+normal. This is a local turn of at least 90 degrees. Every corresponding
+source-chart triangle retained positive signed area. These checks address
+different questions and neither test excludes all 3D intersections.
+
+The guard retained 18,916 of 122,701 proposed moves. It lowered excess on
+93 patches and left nine unchanged. Median paired reduction was 18.44%.
+P95 stretch fell on 90 patches and tied on 12. No previously acceptable
+triangle left the 5% band, no corresponding normal had a nonpositive dot
+product, and no full rollback was needed. Absolute differences up to 1e-10
+count as ties. Per-patch improvements and the change in medians are different
+statistics.
+
+The initial, unflattened grid is another important reference. Exact resampling
+had higher excess on 50 of 102 patches and guarded sampling on 34. Mean stretch
+and the fraction within 5% improved on all 102 for both, while some badly
+stretched triangles still contributed heavily to excess. The area ratio
+compares total triangle areas, with different boundaries and triangle counts.
+
+Each row in [guarded.csv](../evidence/guarded.csv) comes from writing and
+reopening a float32 TIFXYZ surface and checking its saved source triangles and
+weights. The audit also compares masks, boundary weights, UV and XYZ movement
+and chart orientation. The run resumed after a terminated session. All 102
+triplets completed. To check the supplied table, run `python3 bench/guard_report.py`.
+To generate it again, first follow the full comparison commands above and then run
+
+```sh
+python3 bench/guarded.py local/data local/maps local/res local/guarded
+python3 bench/guard_report.py local/tables --collect local
+```
+
 ## Additional full-budget validation
 
 The short reference budget may hide a quality gap. The following secondary run uses the exact same 12 full patches with 50 libigl iterations in one call, and remeasures the proposed solver. It keeps the original measurements separate. Use `--extended` only when all extra cases have finished.
@@ -82,3 +132,26 @@ python3 bench/figures.py local/data local/maps local/res local/figures --ct loca
 For the first eligible patch of shards 1, 5, 10 and 14, subdivide each source triangle at its edge midpoints. Sample the selected public Zarr volume at these positions using trilinear interpolation. Reuse this scalar field for every chart and interpolate linearly within the subdivided faces. Display the same 1st–99th percentile window for the three surface views of a patch. Sample the horizontal XY slice separately with its own shared window. The Z coordinate is the rounded median of the subdivided patch. Intersect the original and the two exact export meshes with that plane. For each direction, measure from both endpoints and the midpoint of each segment to the closest opposing segment. This is a sampled distance statistic. Uniform sampling by arc length would give a different result.
 
 The public volume is addressed in ZYX chunk order and the geometry in XYZ. `profiles.py` validates layout, reads the required ranges with at most two simultaneous requests and checks the selected voxel and projection digests against [readings.json](readings.json). Remove the local cache if the server changes data and investigate any mismatch. The geometry workflow does not use the volume downloader.
+
+## Checking a transferred channel
+
+After `profiles.py`, run the following from the branch root.
+
+```sh
+python3 bench/check_transfer.py local/data local/measurements
+```
+
+The check uses the original grid observations (`surface[::2, ::2]`). The
+figures above also use samples at edge midpoints. For each of the four
+patches, the script makes an exact export and a guarded export with a
+correction of 0.125. It checks the support mask, transfers each XYZ component
+separately and compares the float32 values with the written `tifxyz` files.
+It also checks the CT scalar against an independent affine evaluation around
+the first corner of each source triangle. Temporary exports are discarded.
+
+All eight exports agreed on the support of each channel and its corresponding
+geometry. Across 330,440 valid output samples we found zero coordinate
+mismatches. The maximum absolute CT interpolation difference was
+5.69 × 10⁻¹⁴ raw intensity units or less. Unique synthetic row-major IDs
+checked the largest-weight rule and tie breaking at the same samples.
+These IDs carry no information about the text on a scroll.

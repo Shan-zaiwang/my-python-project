@@ -139,5 +139,66 @@ class TestGuards(unittest.TestCase):
         self.assertRaises(ValueError,conservative_sample,xyz,chart,radius=.3)
 
 
+class TestGuardedStudy(unittest.TestCase):
+    def test_export_review(self):
+        from unwrap import export_review
+        s = dict(energy=.01,mean_stretch=.1,p95_stretch=.12,within_5pct=.85)
+        self.assertEqual(export_review(s,s,0.,False)['warnings'],[])
+        self.assertEqual(export_review(s,s,.125,True)['warnings'],[])
+        bad = dict(s,p95_stretch=.13,within_5pct=.8,energy=.009)
+        audit = export_review(s,bad,.125,False)
+        self.assertEqual(audit['mode'],'bounded')
+        self.assertEqual(audit['worse_than_input'],['p95_stretch','within_5pct'])
+        self.assertEqual(len(audit['warnings']),2)
+
+    def test_flat_triplet(self):
+        from guarded import inspect_modes
+        grid = p.grid((9,12),2.)
+        x = np.dstack((grid,np.ones(grid.shape[:2]))).astype('f4')
+        rows = list(inspect_modes(x,grid,8*11*4))
+        self.assertEqual([r['method'] for r in rows],['exact','bounded','guarded'])
+        self.assertEqual(len({r['xyz_sha256'] for r in rows}),1)
+        for r in rows:
+            self.assertEqual(r['moved'],0)
+            self.assertEqual(r['lost_good_faces'],0)
+            self.assertEqual(r['normal_nonpositive'],0)
+            self.assertEqual(r['area_ratio'],1.)
+
+    def test_round_trip_on_curved_sheet(self):
+        from guarded import inspect_modes
+        x = curl(34,49)
+        # A smooth cylinder can be laid flat without a sampling correction.
+        # Add transverse ridges to exercise both proposal and replay paths.
+        j,i = np.indices(x.shape[:2])
+        x[...,0] += np.where(x[...,0]>=0,3.5*np.sin(1.6*j+.6*i),0.)
+        uv,_ = p.fit(x)
+        source_area = measure(x,uv,p.faces(x[...,0]>=0))['area']
+        a,b,c = list(inspect_modes(x,uv,source_area))
+        self.assertEqual(a['face_id_sha256'],c['face_id_sha256'])
+        self.assertGreater(c['moved'],0)
+        self.assertLess(c['moved'],b['moved'])
+        self.assertLessEqual(c['p95_stretch'],a['p95_stretch']+1.e-10)
+        self.assertEqual(c['normal_nonpositive'],0)
+        self.assertEqual(c['lost_good_faces'],0)
+
+    def test_tie_rule_and_zero_denominator(self):
+        from guard_report import contrast
+        s = dict(energy=0.,p95_stretch=.22,mean_stretch=.1,within_5pct=.77)
+        other = dict(s,p95_stretch=.22+5.e-11,mean_stretch=.1-2.e-10,within_5pct=.8)
+        changes = contrast({'k':other},{'k':s})
+        self.assertEqual(changes['p95_stretch']['tied'],1)
+        self.assertEqual(changes['mean_stretch']['lower'],1)
+        self.assertEqual(changes['within_5pct']['higher'],1)
+        self.assertIsNone(changes['median_relative_energy_change'])
+        self.assertRaises(ValueError,contrast,{'k':s},{'b':s})
+
+    def test_missing_variant_is_rejected(self):
+        from summarize import matched
+        vals = dict(id='item',method='exact',energy=1.,mean_stretch=0.,
+                    p95_stretch=0.,within_5pct=.8)
+        self.assertRaises(ValueError,matched,[vals],{'item'},['exact','bounded','guarded'])
+        self.assertRaises(ValueError,matched,[vals,vals],{'item'},['exact'])
+
+
 if __name__=='__main__':
     unittest.main()

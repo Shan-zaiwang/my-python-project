@@ -35,7 +35,7 @@ python3 unwrap.py page.npy local/new-grid --input-pitch 2 --pitch 2 --correction
 
 Supply a TIFXYZ directory with scalar `x.tif`, `y.tif`, `z.tif` and `meta.json`, or a numeric `H × W × 3` NumPy array ordered XYZ. TIFXYZ `scale` is an XY pair of samples per voxel. The input pitch is its reciprocal. NPY defaults to 2 voxels per node. A negative X represents missing data. A source `mask.tif` can further exclude nodes. Only cells with four valid corners contribute. The default output pitch is the smaller of the input pitches.
 
-Choose a new output folder outside the source. The program leaves the source untouched. Existing annotations, masks, textures, model outputs and other channels are not transferred.
+Choose a new output folder outside the source. The program leaves the source untouched. The geometry command does not copy auxiliary channels automatically. Transfer a registered scalar layer separately, as below.
 
 | Output | What it represents |
 |---|---|
@@ -46,6 +46,28 @@ Choose a new output folder outside the source. The program leaves the source unt
 | `surface.obj` | With `--obj`, the original active mesh and square-normalized UVs |
 
 **For registered textures**, keep the map or use the default exact inverse sampler. A new regular grid cuts off partial boundary cells and can add distortion. **For a fresh geometry export**, the optional guarded correction can move a sample within its original face by up to the selected fraction of one pitch in both UV and XYZ. It keeps the output indexing regular while changing the actual sample positions. See [sampling tradeoffs](METHOD.md#resampling) before using it.
+
+### Move a label map or intensity plane
+
+Use a single TIFF or NPY plane with one value at each **original** grid node. First try it with the demo's Z coordinates, a continuous field with a known answer.
+
+```sh
+python3 transfer.py demo-output/flat demo-output/page/z.tif local/height --mode linear
+```
+
+Compare `local/height/values.tif`, rounded to float32 on valid pixels, with `demo-output/flat/tifxyz/z.tif`. For integer class IDs, use `--mode labels` to select one contributing class at each sample. An optional observation mask can mark unlabeled source nodes.
+
+```sh
+python3 transfer.py local/flat classes.npy local/labels --mode labels --mask observed.tif
+```
+
+In both modes, `valid.tif` contains 255 for observed samples and 0 elsewhere. A valid class can be zero. Keep this mask with the new plane. The operation uses the actual exported positions, including guarded corrections. It requires a raster export. Check [the grid and missing-data assumptions](METHOD.md#transferring-a-scalar-layer) before using it with real annotations.
+
+The [transfer check](bench/README.md#checking-a-transferred-channel) covers
+330,440 valid output samples on four patches, with both exact and guarded
+sampling. All three transferred coordinates matched the exported float32
+geometry at every valid sample. Integer IDs test which source vertex supplied
+a label. They do not measure the accuracy of human annotations.
 
 ## Measured results
 
@@ -66,10 +88,15 @@ On 11 of 12 full patches, the proposed chart had lower excess than SLIM 10. On P
 
 **The export can be the limiting step.** Two of the 12 exact exports had higher excess than their input grids, even though both continuous charts improved. The unguarded bounded sampler reduced export excess on all 12 with higher P95 stretch on six patches, unchanged P95 on four and lower P95 on two. The guarded option was developed later to protect already acceptable faces and the upper tail. [Export measurements](evidence/exports.csv) label the exact and unguarded variants. The default stays exact.
 
+**Guarded sampling on the 102 remaining full charts.** Against exact sampling, it lowered excess on 93 patches, tied on nine and retained all previously acceptable triangles within the 5% stretch band. The median paired reduction in excess was **18.44%**. Against the initial input grid, excess still rose on 34 patches. Unguarded corrections changed some local normals by at least 90° relative to exact sampling on 88 patches. See [all 306 export records](evidence/guarded.csv) and the [audit protocol](bench/README.md#does-the-correction-preserve-acceptable-faces).
+
+The CLI prints the chart and resampled scores separately. Check `export_review` in `report.json` for regressions against the input grid. The comparison uses different triangulations and may lose boundary cells.
+
 Recompute the statistics without a compiler or any scan downloads.
 
 ```sh
 python3 bench/summarize.py
+python3 bench/guard_report.py
 ```
 
 ## Four CT comparisons

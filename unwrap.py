@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from time import perf_counter
 import numpy as np
@@ -12,6 +13,27 @@ from topology import validate_uv
 from raster import rasterize
 from measures import measure
 from surfaces import load_surface,write_surface,write_obj
+
+
+def export_review(original,sampled,correction,guarded):
+    """Screen for regressions relative to the initial input grid.
+
+    Input and output typically have different triangles. Compare the summary
+    metrics only. Changes in area coverage can affect all four measures.
+    """
+    mode = 'guarded' if guarded else ('bounded' if correction else 'exact')
+    worse = [k for k in ('energy','mean_stretch','p95_stretch')
+             if sampled[k]>original[k]+1.e-10]
+    if sampled['within_5pct']<original['within_5pct']-1.e-10:
+        worse.append('within_5pct')
+    warnings = []
+    if worse:
+        warnings.append('Export metrics worsened relative to the input grid ('+
+                        ', '.join(worse)+'). Inspect the surface and compare with map.npz.')
+    if mode=='bounded':
+        warnings.append('Unguarded corrections can change local surface normals sharply. '
+                        'Compare with --guarded or use exact sampling for registered textures.')
+    return dict(mode=mode,worse_than_input=worse,warnings=warnings)
 
 
 def unwrap(source,output,*,steps=72,tol=1.e-7,input_pitch=None,pitch=None,
@@ -68,6 +90,8 @@ def unwrap(source,output,*,steps=72,tol=1.e-7,input_pitch=None,pitch=None,
         out_grid = p.grid(output_mask.shape,pitch)
         report['resampled'] = measure(out,out_grid,p.faces(output_mask))
         report['resampled_area_fraction'] = report['resampled']['area']/after['area']
+        report['export_review'] = export_review(report['before'],report['resampled'],
+                                                 correction,guarded)
     output.parent.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory(prefix='papyrus-',dir=output.parent) as work:
         dest = Path(work)/'result'
@@ -105,10 +129,13 @@ def main():
         report = unwrap(**vars(args))
     except (OSError,ValueError,RuntimeError,MemoryError) as ex:
         a.exit(1,f'error: {ex}\n')
-    print(f"{report['iterations']} iterations, mean excess "
+    print(f"{report['iterations']} iterations, original triangles, mean excess "
           f"{report['before']['energy']:.7g} -> {report['after']['energy']:.7g}")
     if not args.map_only:
-        print(f"resampled area fraction {report['resampled_area_fraction']:.4f}")
+        print(f"resampled mean excess {report['resampled']['energy']:.7g}, "
+              f"area ratio {report['resampled_area_fraction']:.4f}")
+        for warning in report['export_review']['warnings']:
+            print('Warning:',warning,file=sys.stderr)
     print(args.output/'report.json')
 
 
